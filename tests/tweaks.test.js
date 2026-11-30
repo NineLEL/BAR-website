@@ -197,4 +197,16 @@ describe("Lua runtime checks", { skip: skipLua }, () => {
     fs.writeFileSync(minPath, pure.luaMinify(fs.readFileSync(srcPath, "utf8")));
     assert.match(runLua("tests/raptor-unique-enemies.lua", minPath), /unique enemies runtime checks passed/);
   });
+
+  it("evo eco executes cleanly standalone and with upper-tier pack (raw and minified)", (t) => {
+    const srcPath = path.join(DEFS_DIR, "economy", "evo-eco.lua");
+    assert.match(runLua("tests/evo-eco.lua", srcPath), /evo eco runtime checks passed/);
+
+    const os = require("node:os");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bar-evo-eco-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const minPath = path.join(dir, "min.lua");
+    fs.writeFileSync(minPath, pure.luaMinify(fs.readFileSync(srcPath, "utf8")));
+    assert.match(runLua("tests/evo-eco.lua", minPath), /evo eco runtime checks passed/);
+  });
 });
