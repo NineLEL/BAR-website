@@ -129,6 +129,7 @@ do
 			castshadow = false,
 			smoketrail = false,
 			smoketrailcastshadow = false,
+			collidefriendly = false,
 			craterboost = 0,
 			cratermult = 0,
 			craterareaofeffect = 0,
@@ -166,6 +167,7 @@ do
 			onlytargetcategory = TSV,
 		}),
 		a_m = W("Siege Mortar", "Cannon", 2450, 5, 2000, 300, 4800, 9000, 11000, 3500, nil, {
+			avoidfriendly = true,
 			accuracy = 220,
 			sprayangle = 500,
 			size = 18,
@@ -184,10 +186,12 @@ do
 			firestarter = 100,
 			onlytargetcategory = TS,
 		}),
-		a_s = W("Deck Cannon", "Cannon", 1450, 1.2, 2600, 120, 600, 1800, 2400, 600, nil, {
+		a_s = W("Deck Cannon", "Cannon", 1450, 1.2, 2600, 0, 600, 1800, 2400, 600, nil, {
+			impactonly = true,
+			avoidfriendly = false,
 			canattackground = true,
-			accuracy = 250,
-			sprayangle = 550,
+			accuracy = 60,
+			sprayangle = 180,
 			burst = 3,
 			burstrate = 0.12,
 			size = 6.5,
@@ -199,7 +203,9 @@ do
 			soundhitdry = "xplomed2",
 			onlytargetcategory = TS,
 		}),
-		a_a = W("SAM Array", "MissileLauncher", 1750, 2, 3600, 55, 1000, 200, 400, nil, 1900, {
+		a_a = W("SAM Array", "MissileLauncher", 1750, 2, 3600, 0, 1000, 0, 400, nil, 1900, {
+			impactonly = true,
+			avoidfriendly = false,
 			burst = 5,
 			burstrate = 0.1,
 			sprayangle = 450,
@@ -218,7 +224,9 @@ do
 			soundhitdry = "packohit",
 			onlytargetcategory = TV,
 		}),
-		strike = W("Phantom Strike Missiles", "MissileLauncher", 2000, 4, 2600, 24, 2200, 4000, 4800, 1600, nil, {
+		strike = W("Phantom Strike Missiles", "MissileLauncher", 2000, 4, 2600, 0, 2200, 4000, 4800, 1600, nil, {
+			impactonly = true,
+			avoidfriendly = false,
 			burst = 4,
 			burstrate = 0.15,
 			startvelocity = 1400,
@@ -282,6 +290,10 @@ do
 			reloadtime = 0.8,
 			beamtime = 0.08,
 			minintensity = 1,
+			areaofeffect = 0,
+			impactonly = true,
+			collidefriendly = false,
+			avoidfriendly = false,
 			interceptedbyshieldtype = 3, -- BAR plasma shields (1) and normal beam interception (2)
 			largebeamlaser = true,
 			corethickness = 0.6,
@@ -298,16 +310,20 @@ do
 			damage = { default = 3600, shields = 7200 },
 			energypershot = 220,
 		},
-		plasma_salvo = W("Plasma Salvo", "Cannon", 1550, 2.5, 1300, 180, 240, 1500, nil, nil, nil, {
+		plasma_salvo = W("Plasma Salvo", "Cannon", 1550, 2.5, 2200, 0, 240, 1500, nil, nil, nil, {
+			impactonly = true,
+			avoidfriendly = false,
+			accuracy = 0,
 			burst = 4,
 			burstrate = 0.2,
-			edgeeffectiveness = 0.65,
 			cegtag = "starfire_arty",
 			explosiongenerator = "custom:plasmahit-huge",
 			soundstart = "cannhvy2",
 			soundhitdry = "xplolrg4",
 		}),
-		guardian_sam = W("Guardian SAM", "MissileLauncher", 1800, 2, 2600, 16, 600, 0, nil, nil, 2400, {
+		guardian_sam = W("Guardian SAM", "MissileLauncher", 1800, 2, 2600, 0, 600, 0, nil, nil, 2400, {
+			impactonly = true,
+			avoidfriendly = false,
 			burst = 4,
 			burstrate = 0.18,
 			canattackground = false,
@@ -324,7 +340,9 @@ do
 			soundstart = "packolau",
 			soundhitdry = "packohit",
 		}),
-		plasmacluster = W("Plasma Cluster Torpedoes", "MissileLauncher", 2300, 4, 1500, 180, 1200, 3600, 4400, nil, nil, {
+		plasmacluster = W("Plasma Cluster Torpedoes", "MissileLauncher", 2300, 4, 1500, 0, 1200, 0, 4400, nil, 3600, {
+			impactonly = true,
+			avoidfriendly = false,
 			burst = 4,
 			burstrate = 0.3,
 			startvelocity = 1200,
@@ -344,7 +362,9 @@ do
 			firestarter = 120,
 			onlytargetcategory = TV,
 		}),
-		javelin = W("Phantom Point Defense", "MissileLauncher", 1300, 2, 3200, 16, 500, 0, nil, nil, 500, {
+		javelin = W("Phantom Point Defense", "MissileLauncher", 1300, 2, 3200, 0, 500, 0, nil, nil, 500, {
+			impactonly = true,
+			avoidfriendly = false,
 			burst = 4,
 			burstrate = 0.08,
 			canattackground = false,

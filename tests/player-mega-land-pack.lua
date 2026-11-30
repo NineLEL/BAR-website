@@ -29,7 +29,7 @@ assert(loadfile(pack))()
 local units = {
   {"player_riftcolossus", 1}, {"player_aegisbreaker", 1}, {"player_solardecimator", 5},
   {"player_skyfurnace", 1}, {"player_stormsovereign", 1}, {"player_pyroclast", 1},
-  {"player_apollyonfortress", 11},
+  {"player_apollyonfortress", 11}, {"player_vortexdisintegrator", 1},
 }
 for _, spec in ipairs(units) do
   local name, slots = spec[1], spec[2]
@@ -51,6 +51,21 @@ assert(not magma.customparams.maxrange and magma.weapondefs.pyro.groundbounce an
 local thunderlord = UnitDefs.player_stormsovereign
 assert(thunderlord.weapons[1].onlytargetcategory == "SURFACE")
 assert(thunderlord.weapondefs.tesla.customparams.spark_maxunits == 2)
+assert(thunderlord.weapondefs.tesla.impactonly and thunderlord.weapondefs.tesla.collidefriendly == false)
+for _, check in ipairs({
+  { "player_riftcolossus", "jump" },
+  { "player_aegisbreaker", "mirv" },
+  { "player_vortexdisintegrator", "vortex" },
+  { "player_apollyonfortress", "apollyon_siege" },
+  { "player_apollyonfortress", "apollyon_rockets" },
+}) do
+  local w = assert(UnitDefs[check[1]].weapondefs[check[2]], check[1] .. "." .. check[2] .. " missing")
+  assert(w.impactonly == true and w.areaofeffect == 0, check[1] .. "." .. check[2] .. " must be zero-splash")
+  assert(w.collidefriendly == false and w.avoidfriendly == false, check[1] .. "." .. check[2] .. " must pass through allies")
+end
+assert(UnitDefs.player_skyfurnace.weapondefs.flak.damage.default == 0 and UnitDefs.player_skyfurnace.weapondefs.flak.collidefriendly == false)
+assert(UnitDefs.player_solardecimator.weapondefs.tectonic.collidefriendly == false and UnitDefs.player_solardecimator.weapondefs.tectonic.avoidfriendly == true)
+assert(UnitDefs.player_pyroclast.weapondefs.pyro.collidefriendly == false and UnitDefs.player_pyroclast.weapondefs.pyro.avoidfriendly == true)
 for _, name in ipairs({"armshltx", "corgant", "leggant", "everyexpe"}) do
   local found = false
   for _, option in ipairs(UnitDefs[name].buildoptions) do if option == "player_riftcolossus" then found = true end end

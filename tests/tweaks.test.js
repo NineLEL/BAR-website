@@ -155,6 +155,18 @@ describe("Lua runtime checks", { skip: skipLua }, () => {
     assert.match(runLua("tests/player-mega-land-pack.lua", srcPath), /mega land runtime checks passed/);
   });
 
+  it("player mega air pack executes cleanly (raw and minified)", (t) => {
+    const srcPath = path.join(DEFS_DIR, "player", "megas", "player-mega-air-pack.lua");
+    assert.match(runLua("tests/player-mega-air-pack.lua", srcPath), /mega air runtime checks passed/);
+
+    const os = require("node:os");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bar-mega-air-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const minPath = path.join(dir, "min.lua");
+    fs.writeFileSync(minPath, pure.luaMinify(fs.readFileSync(srcPath, "utf8")));
+    assert.match(runLua("tests/player-mega-air-pack.lua", minPath), /mega air runtime checks passed/);
+  });
+
   it("player exotic turrets pack executes cleanly (raw and minified)", (t) => {
     const srcPath = path.join(DEFS_DIR, "player", "turrets", "player-turrets-exotic.lua");
     assert.match(runLua("tests/player-turrets-exotic.lua", srcPath), /exotic turrets runtime checks passed/);
