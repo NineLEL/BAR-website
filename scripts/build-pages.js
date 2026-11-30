@@ -2,18 +2,21 @@
 
 const fs = require("fs");
 const path = require("path");
-const { KINDS, SITE_FILES, scanLuaFiles } = require("../server");
+const { KINDS, SITE_FILES, scanLuaFiles, readHiddenSet } = require("../server");
 
 function buildPages(root, outputDir) {
   const tweaksDir = path.join(root, "tweaks");
   const defaultsPath = path.join(tweaksDir, "state.defaults.json");
   const state = JSON.parse(fs.readFileSync(defaultsPath, "utf8"));
+  const hidden = readHiddenSet(path.join(tweaksDir, "hidden.json"));
   const library = { defs: [], units: [] };
 
   for (const kind of KINDS) {
     for (const name of scanLuaFiles(path.join(tweaksDir, kind), "", { throwOnError: true })) {
+      const key = kind + "/" + name;
+      if (hidden.has(key)) continue;
       const content = fs.readFileSync(path.join(tweaksDir, kind, ...name.split("/")), "utf8");
-      library[kind].push({ name, enabled: state[kind + "/" + name] !== false, chars: content.length, content });
+      library[kind].push({ name, enabled: state[key] !== false, chars: content.length, content });
     }
   }
 

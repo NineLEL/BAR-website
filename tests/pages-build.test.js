@@ -22,8 +22,10 @@ test("Pages builder packages static assets and a deterministically ordered libra
   fs.mkdirSync(path.join(tweaks, "units"), { recursive: true });
   fs.writeFileSync(path.join(tweaks, "defs", "z.lua"), "return 'z'");
   fs.writeFileSync(path.join(tweaks, "defs", "nested", "a.lua"), "return 'a'");
+  fs.writeFileSync(path.join(tweaks, "defs", "hidden.lua"), "return 'hidden'");
   fs.writeFileSync(path.join(tweaks, "units", "ignored.txt"), "not lua");
   fs.writeFileSync(path.join(tweaks, "state.defaults.json"), JSON.stringify({ "defs/z.lua": false }));
+  fs.writeFileSync(path.join(tweaks, "hidden.json"), JSON.stringify({ "defs/hidden.lua": "redundant" }));
 
   const library = buildPages(root, output);
   assert.deepEqual(library.defs.map((file) => file.name), ["nested/a.lua", "z.lua"]);

@@ -8,6 +8,7 @@
  * Add files:  tweaks/defs/*.lua   (runnable Lua, UnitDefs in scope)
  *             tweaks/units/*.lua  (Lua table merged into UnitDefs)
  * Enable/disable is stored in tweaks/state.json (files are never moved).
+ * Hidden tweaks are listed in tweaks/hidden.json and omitted from the library.
  */
 const http = require("http");
 const fs = require("fs");
@@ -35,6 +36,26 @@ function scanLuaFiles(dir, prefix, options) {
   return files;
 }
 
+function readHiddenSet(hiddenFile) {
+  const hidden = new Set();
+  if (!hiddenFile) return hidden;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(hiddenFile, "utf8"));
+    if (Array.isArray(parsed)) {
+      for (const item of parsed) {
+        if (typeof item === "string" && item) hidden.add(item.replace(/\\/g, "/"));
+      }
+    } else if (parsed && typeof parsed === "object") {
+      for (const key of Object.keys(parsed)) {
+        if (parsed[key]) hidden.add(key.replace(/\\/g, "/"));
+      }
+    }
+  } catch (e) {
+    return hidden;
+  }
+  return hidden;
+}
+
 function terminalStyle(text, code) {
   if (!process.stdout.isTTY || process.env.NO_COLOR !== undefined || process.env.FORCE_COLOR === "0") return text;
   return "\u001b[" + code + "m" + text + "\u001b[0m";
@@ -49,7 +70,8 @@ function createConfiguration(options) {
     root: root,
     tweaksDir: tweaksDir,
     stateFile: path.join(tweaksDir, "state.json"),
-    defaultStateFile: path.join(tweaksDir, "state.defaults.json")
+    defaultStateFile: path.join(tweaksDir, "state.defaults.json"),
+    hiddenFile: path.join(tweaksDir, "hidden.json")
   };
 }
 
@@ -83,6 +105,7 @@ function createLibrary(config) {
   }
   function listTweaks() {
     const state = readState();
+    const hidden = readHiddenSet(config.hiddenFile);
     const out = { defs: [], units: [] };
     for (const kind of KINDS) {
       const dir = path.join(config.tweaksDir, kind);
@@ -90,6 +113,7 @@ function createLibrary(config) {
       files.sort();
       for (const name of files) {
         const key = kind + "/" + name;
+        if (hidden.has(key)) continue;
         let content = "";
         try { content = fs.readFileSync(path.join(dir, ...name.split("/")), "utf8"); }
         catch (e) { content = "-- unreadable: " + e.message; }
@@ -99,7 +123,7 @@ function createLibrary(config) {
     return out;
   }
   function libraryVersion() {
-    const files = [config.stateFile];
+    const files = [config.stateFile, config.hiddenFile];
     for (const kind of KINDS) {
       const dir = path.join(config.tweaksDir, kind);
       scanLuaFiles(dir, "").forEach(function (name) { files.push(path.join(dir, ...name.split("/"))); });
@@ -303,7 +327,7 @@ if (require.main === module) {
 
 // Compatibility wrappers initialize a non-listening, non-writing default instance
 // only when a legacy export is accessed. New callers should use createServer(options).
-const exportsObject = { createServer: createServer, createConfiguration: createConfiguration, KINDS: KINDS, SITE_FILES: SITE_FILES, scanLuaFiles: scanLuaFiles };
+const exportsObject = { createServer: createServer, createConfiguration: createConfiguration, KINDS: KINDS, SITE_FILES: SITE_FILES, scanLuaFiles: scanLuaFiles, readHiddenSet: readHiddenSet };
 for (const name of ["safeName", "listTweaks", "libraryVersion", "watchLibraryUpdates", "readState", "writeState", "serveStatic", "readBody", "ensureDirs", "getPaths"]) {
   exportsObject[name] = function () {
     return getDefaultInstance()[name].apply(null, arguments);

@@ -122,6 +122,26 @@ describe("server API", () => {
     assert.equal((await req(port, "GET", "/api/tweaks")).status, 200);
   });
 
+  it("omits tweaks listed in hidden.json and tracks hidden.json in libraryVersion", async () => {
+    const hiddenFile = path.join(box.tweaks, "hidden.json");
+    const vBefore = JSON.parse((await req(port, "GET", "/api/tweaks/version")).body).version;
+    fs.writeFileSync(hiddenFile, JSON.stringify({ "defs/nested/mex.lua": "redundant", "defs/alpha.lua": false }));
+    try {
+      const data = JSON.parse((await req(port, "GET", "/api/tweaks")).body);
+      assert.deepEqual(data.defs.map((f) => f.name), ["alpha.lua"]);
+      assert.deepEqual(data.units.map((f) => f.name), ["beta.lua"]);
+      const vAfter = JSON.parse((await req(port, "GET", "/api/tweaks/version")).body).version;
+      assert.notEqual(vAfter, vBefore);
+
+      fs.writeFileSync(hiddenFile, JSON.stringify(["units/beta.lua"]));
+      const dataArr = JSON.parse((await req(port, "GET", "/api/tweaks")).body);
+      assert.deepEqual(dataArr.defs.map((f) => f.name), ["alpha.lua", "nested/mex.lua"]);
+      assert.deepEqual(dataArr.units, []);
+    } finally {
+      fs.rmSync(hiddenFile, { force: true });
+    }
+  });
+
   it("validates safeName inputs", () => {
     for (const ok of ["a.lua", "my tweak 1.LUA", "air/late game.lua"]) {
       assert.equal(box.srv.safeName(ok), ok);

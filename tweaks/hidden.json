@@ -1,0 +1,4 @@
+{
+  "units/scav/scav-tactical-ai.lua": "Merged into units/scavx/scavx-nightmare-ground-roster.lua and units/scavx/scavx-nightmare-support-roster.lua (56/63 units overlap).",
+  "units/scavx/scavx-standard-overrides.lua": "Fully superseded by units/scavx/scavx-nightmare-ground-roster.lua and units/scavx/scavx-nightmare-support-roster.lua (22/22 units overlap)."
+}
