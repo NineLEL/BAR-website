@@ -67,10 +67,15 @@ local function verifyLadder(mode)
 		assert(hasOpt(n4, p .. "afust4") and hasOpt(n4, p .. "moho_t4") and hasOpt(n4, n4) and hasOpt(n4, p .. "nanotct5"), mode .. ": " .. n4 .. " missing T4->T5 ladder")
 		assert(not hasOpt(n4, p .. "afust5") and not hasOpt(n4, p .. "nanotct6"), mode .. ": " .. n4 .. " skipped to T5 eco or T6")
 
-		-- T5..T8 con turrets -> T4 base menu + own tier eco + own tier con turret + next tier con turret
+		-- Simulate later packs (defs/player/*) appending custom structures to T4's buildoptions
+		local lateStruct = "player_" .. p .. "_late_turret"
+		UnitDefs[lateStruct] = { unitname = lateStruct }
+		UnitDefs[n4].buildoptions[#UnitDefs[n4].buildoptions + 1] = lateStruct
+
+		-- T5..T8 con turrets -> full T4 menu (including late packs) + own tier eco + own/next con turret
 		for tier = 5, 8 do
 			local nt = p .. "nanotct" .. tier
-			assert(hasOpt(nt, p .. "afust4"), mode .. ": " .. nt .. " missing T4 base menu")
+			assert(hasOpt(nt, p .. "afust4") and hasOpt(nt, lateStruct), mode .. ": " .. nt .. " missing T4 base/late menu")
 			assert(hasOpt(nt, p .. "afust" .. tier), mode .. ": " .. nt .. " missing T" .. tier .. " fusion")
 			assert(hasOpt(nt, conv .. "_t" .. tier), mode .. ": " .. nt .. " missing T" .. tier .. " converter")
 			assert(hasOpt(nt, p .. "moho_t" .. tier), mode .. ": " .. nt .. " missing T" .. tier .. " moho")

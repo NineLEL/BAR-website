@@ -246,7 +246,7 @@ do
 			u = cloneDef(e4, es .. "t" .. tr, rk .. " Energy Storage", ("%s Energy storage adds %d capacity."):format(rk, t[14]), tr, cm, hm)
 			if u then u.metalstorage, u.energystorage, u.techlevel = 0, t[14], tr end
 
-			u = cloneDef(n4, p .. "nanotct" .. tr, rk .. " Construction Turret", ("%s Construction Turret (%d build power, %d range)."):format(rk, t[15], t[16]), tr, cm, hm)
+			u = cloneDef(n4, p .. "nanotct" .. tr, rk .. " Construction Turret", rk .. " Construction Turret", tr, cm, hm)
 			if u then u.workertime, u.builddistance, u.buildoptions = t[15], t[16], U[n4].buildoptions end
 		end
 

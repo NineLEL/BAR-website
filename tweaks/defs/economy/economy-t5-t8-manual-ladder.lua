@@ -194,7 +194,7 @@ do
 			u = cloneDef(e4, eId, rk .. " Energy Storage", ("%s Energy storage adds %d capacity."):format(rk, t[14]), tr, cm, hm)
 			if u then u.metalstorage, u.energystorage, u.techlevel = 0, t[14], tr end
 
-			u = cloneDef(n4, nId, rk .. " Construction Turret", ("%s Construction Turret (%d build power, %d range)."):format(rk, t[15], t[16]), tr, cm, hm)
+			u = cloneDef(n4, nId, rk .. " Construction Turret", rk .. " Construction Turret", tr, cm, hm)
 			if u then
 				u.workertime, u.builddistance = t[15], t[16]
 				u.buildoptions = cp(t4BaseMenu)
@@ -205,6 +205,21 @@ do
 		-- Wire strict builder ladder: T4 -> T5 -> T6 -> T7 -> T8 con turrets.
 		for tr = 5, 8 do
 			addOpt(p .. "nanotct" .. (tr - 1), p .. "nanotct" .. tr)
+		end
+
+		-- Forward any later packs' additions to T4's buildoptions (e.g. defs/player/*) to T5-T8.
+		local bo4 = U[n4] and U[n4].buildoptions
+		if bo4 then
+			local prevMt = getmetatable(bo4)
+			local prevNi = prevMt and prevMt.__newindex
+			setmetatable(bo4, {
+				__newindex = function(tbl, k, v)
+					if type(prevNi) == "function" then prevNi(tbl, k, v) else rawset(tbl, k, v) end
+					if type(v) == "string" and v ~= p .. "nanotct5" then
+						for tr = 5, 8 do addOpt(p .. "nanotct" .. tr, v) end
+					end
+				end,
+			})
 		end
 	end
 end
