@@ -1118,6 +1118,27 @@ document.querySelectorAll(".tab").forEach(function (btn) {
   };
 });
 
+var heroPickTweaks = $("heroPickTweaks");
+if (heroPickTweaks) {
+  heroPickTweaks.onclick = function () {
+    var libTab = $("tab-library");
+    if (libTab) activateTab(libTab, true);
+    var libPanel = $("panel-library");
+    if (libPanel && libPanel.scrollIntoView) libPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+}
+
+document.querySelectorAll(".lib-chip").forEach(function (chip) {
+  chip.onclick = function () {
+    var search = $("libSearch");
+    if (!search) return;
+    search.value = chip.dataset.query || "";
+    clearTimeout(librarySearchTimer);
+    if (libraryRendered) renderLibrary();
+    search.focus();
+  };
+});
+
 $("defsAdd").onclick = function () { defs.snippets.push(""); clearGroupPacked(defs); saveEditorState(); renderInputs(defs); };
 $("unitsAdd").onclick = function () { units.snippets.push(""); clearGroupPacked(units); saveEditorState(); renderInputs(units); };
 $("defsPack").onclick = function () { autoPack(defs); };

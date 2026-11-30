@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<title>FAQ — BAR Tweak Packer</title>
+<link rel="icon" type="image/svg+xml" href="bar-logo.svg">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<div class="topbar-wrap">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">
+        <img class="bar-brand-logo" src="bar-logo.svg" alt="Beyond All Reason" width="52" height="22">
+        <span class="brand-title">Packer</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a class="site-nav-link" href="index.html">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <rect x="2.25" y="2.25" width="4.75" height="4.75" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+            <rect x="9" y="2.25" width="4.75" height="4.75" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+            <rect x="2.25" y="9" width="4.75" height="4.75" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+            <rect x="9" y="9" width="4.75" height="4.75" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          <span>Packer</span>
+        </a>
+        <a class="site-nav-link" href="guide.html">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M6.75 5.5L10.75 8L6.75 10.5V5.5Z" fill="currentColor"/>
+          </svg>
+          <span>Start</span>
+        </a>
+        <a class="site-nav-link" href="guide-library.html">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M2 4.25A1.25 1.25 0 0 1 3.25 3h3l1.35 1.5h5.15A1.25 1.25 0 0 1 14 5.75v6A1.25 1.25 0 0 1 12.75 13h-9.5A1.25 1.25 0 0 1 2 11.75v-7.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+          <span>Library</span>
+        </a>
+        <a class="site-nav-link" href="guide-writing.html">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M5.5 4.25L2 8l3.5 3.75M10.5 4.25L14 8l-3.5 3.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Lua</span>
+        </a>
+        <a class="site-nav-link active" href="guide-troubleshooting.html" aria-current="page">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M6.4 6.2a1.7 1.7 0 0 1 3.25.55c0 1.05-1.65 1.35-1.65 2.4M8 11.6h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span>FAQ</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+</div>
+
+<main id="main-content" tabindex="-1">
+  <div class="guide-shell">
+    <aside class="guide-sidebar" aria-label="Guide pages">
+      <h2 class="guide-sidebar-title">Guides</h2>
+      <nav class="guide-menu">
+        <a href="guide.html">1. Start</a>
+        <a href="guide-library.html">2. Library</a>
+        <a href="guide-writing.html">3. Lua Tweaks</a>
+        <a class="active" href="guide-troubleshooting.html" aria-current="page">4. FAQ</a>
+      </nav>
+      <a class="guide-back-btn" href="index.html">Open Packer</a>
+    </aside>
+
+    <article class="guide-article">
+      <div class="guide-article-inner">
+        <h1>FAQ</h1>
+        <p class="guide-lead">Quick fixes for red slot cards, pack warnings, and decoding commands.</p>
+
+        <h2>Red slot card (OVER LIMIT)</h2>
+        <p>Teiserver caps lobby chat lines at <strong>16,384 chars</strong>.</p>
+        <ul>
+          <li><strong>tweakunits:</strong> Click <strong>Pack</strong> to split large tables across slots.</li>
+          <li><strong>tweakdefs:</strong> Split oversized scripts into smaller snippets.</li>
+        </ul>
+
+        <h2>&ldquo;Auto-pack not applied&rdquo;</h2>
+        <ul>
+          <li><strong>Syntax error:</strong> Fix unclosed quotes or <code>--[[ ... ]]</code> comments at the reported line.</li>
+          <li><strong>Duplicate key:</strong> Two <code>tweakunits</code> files modify the same unit &mdash; disable one or merge them.</li>
+          <li><strong>Over 30 slots:</strong> Disable large files in <strong>Library</strong>.</li>
+        </ul>
+
+        <h2>Inspect a command</h2>
+        <ol>
+          <li>Open <strong>Decode</strong>.</li>
+          <li>Paste the full line or Base64 string.</li>
+          <li>Click <strong>Decode</strong>.</li>
+        </ol>
+
+        <h2>Base64URL toggle</h2>
+        <p>Leave <strong>B64URL</strong> ON (BAR&rsquo;s <code>!bset</code> requires <code>-</code> and <code>_</code> without <code>=</code> padding).</p>
+
+        <div class="guide-pager">
+          <a class="guide-pager-link" href="guide-writing.html">
+            <span class="guide-pager-dir">&larr; Previous</span>
+            <span class="guide-pager-title">3. Lua Tweaks</span>
+          </a>
+          <a class="guide-pager-link" href="index.html">
+            <span class="guide-pager-dir">Tool &rarr;</span>
+            <span class="guide-pager-title">Open Packer</span>
+          </a>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <footer>
+    <div class="footer-brand">
+      <img class="footer-bar-logo" src="bar-logo.svg" alt="BAR" width="44" height="19">
+      <p class="footer-note"><code>tweakunits</code> &rarr; <code>tweakdefs</code> (0&ndash;29)</p>
+    </div>
+    <div class="footer-links">
+      <a href="index.html">Packer</a>
+      <a href="guide.html">Start</a>
+      <a href="guide-library.html">Library</a>
+      <a href="guide-writing.html">Lua</a>
+      <a href="guide-troubleshooting.html">FAQ</a>
+    </div>
+  </footer>
+</main>
+</body>
+</html>
