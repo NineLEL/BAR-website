@@ -6,6 +6,7 @@
 
 var Pure = BARAppPure;
 var LibraryApi = BARLibraryApi;
+var ModoptionsCatalog = (typeof BARModoptionsCatalog !== "undefined" && BARModoptionsCatalog) ? BARModoptionsCatalog : { sections: [], options: [] };
 var MAX_SLOTS = Pure.MAX_SLOTS;
 var b64encode = Pure.b64encode;
 var b64decode = Pure.b64decode;
@@ -21,6 +22,10 @@ var findDuplicateTweakUnitKeyDetails = Pure.findDuplicateTweakUnitKeyDetails;
 var findUnsupportedTweakUnitFieldSources = Pure.findUnsupportedTweakUnitFieldSources;
 var splitTweakUnitsSource = Pure.splitTweakUnitsSource;
 var resetAllCommands = Pure.resetAllCommands;
+var MODOPTION_PRESETS = Pure.MODOPTION_PRESETS || [];
+var isOptionModified = Pure.isOptionModified;
+var collectModoptionCommands = Pure.collectModoptionCommands;
+var collectLobbyCommands = Pure.collectLobbyCommands;
 
 var originalGetId = function (id) { return document.getElementById(id); };
 var elementCache = {
@@ -289,6 +294,9 @@ function useUrlSafe() {
 function getLimit() { return Pure.getLimit($("charLimit").value); }
 
 var EDITOR_STORAGE_KEY = "bar-tweak-packer-editor-state-v1";
+var modoptionOverrides = Object.create(null);
+var lobbyState = { enabled: false, rename: "", preset: "", map: "", extra: "" };
+var modoptionsSearchTimer = null;
 
 function editorStorage() {
   try { return typeof globalThis !== "undefined" ? globalThis.localStorage : null; } catch (error) { return null; }
@@ -298,11 +306,21 @@ function saveEditorState() {
   var store = editorStorage();
   if (!store) return;
   try {
+    var cleanOverrides = {};
+    Object.keys(modoptionOverrides).forEach(function (k) { cleanOverrides[k] = modoptionOverrides[k]; });
     store.setItem(EDITOR_STORAGE_KEY, JSON.stringify({
       defs: defs.snippets,
       units: units.snippets,
       charLimit: $("charLimit") ? $("charLimit").value : "16384",
-      b64url: useUrlSafe()
+      b64url: useUrlSafe(),
+      modoptions: cleanOverrides,
+      lobby: {
+        enabled: !!lobbyState.enabled,
+        rename: String(lobbyState.rename || ""),
+        preset: String(lobbyState.preset || ""),
+        map: String(lobbyState.map || ""),
+        extra: String(lobbyState.extra || "")
+      }
     }));
   } catch (error) {}
 }
@@ -323,6 +341,19 @@ function loadEditorState() {
     }
     if (saved.charLimit !== undefined && $("charLimit")) $("charLimit").value = String(saved.charLimit);
     if (typeof saved.b64url === "boolean" && $("b64url")) $("b64url").checked = saved.b64url;
+    if (saved.modoptions && typeof saved.modoptions === "object" && !Array.isArray(saved.modoptions)) {
+      modoptionOverrides = Object.create(null);
+      Object.keys(saved.modoptions).forEach(function (k) {
+        modoptionOverrides[k] = saved.modoptions[k];
+      });
+    }
+    if (saved.lobby && typeof saved.lobby === "object") {
+      lobbyState.enabled = !!saved.lobby.enabled;
+      lobbyState.rename = typeof saved.lobby.rename === "string" ? saved.lobby.rename : "";
+      lobbyState.preset = typeof saved.lobby.preset === "string" ? saved.lobby.preset : "";
+      lobbyState.map = typeof saved.lobby.map === "string" ? saved.lobby.map : "";
+      lobbyState.extra = typeof saved.lobby.extra === "string" ? saved.lobby.extra : "";
+    }
   } catch (error) {}
 }
 
@@ -766,7 +797,8 @@ function joinChunk(g, minis, idxs) {
   if (g.kind === "tweakdefs") return items.join("\n");
   return mergeTweakUnits(items);
 }
-function autoPack(g) {
+function autoPack(g, options) {
+  var silentEmpty = !!(options && options.silentEmpty);
   var limit = getLimit();
   // Pack everything flowing into the slots: enabled tweaks/ library files first, then manual snippets.
   var items = (g.serverSnippets || []).map(function (f) { return { name: f.name, text: f.text }; });
@@ -774,13 +806,20 @@ function autoPack(g) {
   items = items.filter(function (it) { return it.text.trim() !== ""; }).map(function (it, idx) {
     return { name: it.name, sourceName: it.name, sourceIndex: idx, text: it.text };
   });
-  if (!items.length) { toast("Nothing to pack"); return; }
-  if (items.length > 60) { toast("Too many snippets"); return; }
+  if (!items.length) {
+    if (!silentEmpty) toast("Nothing to pack");
+    return { ok: true, packed: false };
+  }
+  if (items.length > 60) {
+    toast("Too many snippets");
+    return { ok: false, packed: false, error: "Too many snippets" };
+  }
 
   function showFailure(message) {
     g.packNotice = "Auto-pack not applied — " + message + ". " + (g.packed ? "Current packed output was retained" : "Existing slot mapping was left unchanged") + "; no partial pack was applied.";
     toast("Auto-pack not applied. See the packing status above the slots.");
     renderSlots(g);
+    return { ok: false, packed: false, error: message };
   }
   function describeError(error) {
     return error && error.message ? error.message : String(error);
@@ -793,8 +832,7 @@ function autoPack(g) {
       minified = luaMinify(items[itemIndex].text);
       if (g.kind === "tweakunits" && minified) mergeTweakUnits([minified]);
     } catch (error) {
-      showFailure(items[itemIndex].name + ": " + describeError(error));
-      return;
+      return showFailure(items[itemIndex].name + ": " + describeError(error));
     }
     if (minified) {
       if (g.kind === "tweakunits" && buildCommand(g.kind, MAX_SLOTS - 1, minified, useUrlSafe()).cmd.length > limit) {
@@ -809,8 +847,7 @@ function autoPack(g) {
             minis.push(piece);
           });
         } catch (splitError) {
-          showFailure(items[itemIndex].name + " is oversized and cannot be split safely: " + describeError(splitError));
-          return;
+          return showFailure(items[itemIndex].name + " is oversized and cannot be split safely: " + describeError(splitError));
         }
       } else {
         validItems.push(items[itemIndex]);
@@ -822,18 +859,19 @@ function autoPack(g) {
   if (g.kind === "tweakunits") {
     var unsupportedFields = findUnsupportedTweakUnitFieldSources(minis);
     if (unsupportedFields.length) {
-      showFailure("cannot verify computed or non-identifier top-level tweakunits fields in " + unsupportedFields.map(function (index) { return items[index].name; }).join(", ") + "; convert them to literal unit-name keys before packing");
-      return;
+      return showFailure("cannot verify computed or non-identifier top-level tweakunits fields in " + unsupportedFields.map(function (index) { return items[index].name; }).join(", ") + "; convert them to literal unit-name keys before packing");
     }
   }
-  if (!items.length) { toast("Nothing to pack after removing comments and whitespace"); return; }
+  if (!items.length) {
+    if (!silentEmpty) toast("Nothing to pack after removing comments and whitespace");
+    return { ok: true, packed: false };
+  }
 
   var plan;
   try {
     plan = planChunks(g.kind, minis, limit, useUrlSafe());
   } catch (error) {
-    showFailure("could not safely combine the inputs: " + describeError(error));
-    return;
+    return showFailure("could not safely combine the inputs: " + describeError(error));
   }
   var idxChunks = plan.chunks;
 
@@ -846,8 +884,7 @@ function autoPack(g) {
       var collisionSummary = collisionDetails.map(function (detail) {
         return detail.key + " in " + detail.sources.map(function (index) { return items[index].name; }).join(" + ");
       }).join("; ");
-      showFailure("duplicate top-level tweakunits key(s) have partition-dependent behavior and may discard earlier table entries: " + collisionSummary + ". Separate or reconcile these definitions before packing");
-      return;
+      return showFailure("duplicate top-level tweakunits key(s) have partition-dependent behavior and may discard earlier table entries: " + collisionSummary + ". Separate or reconcile these definitions before packing");
     }
   }
 
@@ -903,8 +940,7 @@ function autoPack(g) {
     } else {
       diagnostics.push("reduce content or raise the configured character limit only if the target lobby permits it");
     }
-    showFailure(diagnostics.join(". "));
-    return;
+    return showFailure(diagnostics.join(". "));
   }
 
   var msg = "Packed " + items.length + " item(s) into " + idxChunks.length + " slot(s)";
@@ -924,24 +960,71 @@ function autoPack(g) {
     return idxs.map(function (k) { return items[k].name; });
   });
   renderSlots(g);
+  return { ok: true, packed: true };
 }
 
 function collectCommands(g) {
   var srcs = slotSources(g);
   var cmds = [];
   var urlSafe = useUrlSafe();
+  var limit = getLimit();
   for (var idx = 0; idx < srcs.length && idx < MAX_SLOTS; idx++) {
     if (!srcs[idx].trim()) continue;
     var compiled = compileSlot(g.kind, idx, srcs[idx], urlSafe);
     if (compiled.err) throw new Error(compiled.err);
+    if (compiled.cmd.length > limit) {
+      throw new Error(slotKey(g.kind, idx) + " exceeds the " + limit + "-char limit (" + compiled.cmd.length + " chars)");
+    }
     cmds.push(compiled.cmd);
   }
   return cmds;
 }
 function collectCombinedCommands() {
-  // Keep tweakunits first: BAR applies the table edits before tweakdefs adds
-  // or modifies UnitDefs, matching the intended ScavX/EditP pipeline.
-  return collectCommands(units).concat(collectCommands(defs));
+  // Order matters: multiplayer lobby commands (incl. !preset) -> !bset modoptions -> tweakunits -> tweakdefs.
+  return collectLobbyCommands(lobbyState)
+    .concat(collectModoptionCommands(ModoptionsCatalog, modoptionOverrides))
+    .concat(collectCommands(units))
+    .concat(collectCommands(defs));
+}
+
+function hasPendingInput(g) {
+  var hasServer = (g.serverSnippets || []).some(function (f) { return f && f.text && f.text.trim() !== ""; });
+  if (hasServer) return true;
+  return (g.snippets || []).some(function (s) { return s && s.trim() !== ""; });
+}
+
+function copyAllForBar() {
+  var groups = [units, defs];
+  for (var i = 0; i < groups.length; i++) {
+    var g = groups[i];
+    if (hasPendingInput(g) && !g.packed) {
+      var res = autoPack(g, { silentEmpty: true });
+      if (!res.ok) {
+        toast("Could not pack " + g.kind + " — check the red notice above its slots.");
+        return;
+      }
+    }
+  }
+  var commands;
+  try {
+    commands = collectCombinedCommands();
+  } catch (error) {
+    toast("Could not build commands: " + (error && error.message ? error.message : String(error)));
+    return;
+  }
+  if (!commands.length) {
+    toast("Nothing to copy yet — enable a tweak, write Lua, or change a game setting.");
+    return;
+  }
+  writeClipboard(
+    commands.join("\n"),
+    function () {
+      toast("Copied " + commands.length + " command" + (commands.length === 1 ? "" : "s") + "! Paste into BAR chat and press Enter.");
+    },
+    function () {
+      toast("Copy failed — select manually");
+    }
+  );
 }
 
 function copyCommandSet(collect, emptyMessage) {
@@ -1026,6 +1109,8 @@ function activateTab(btn, moveFocus) {
   document.querySelectorAll(".panel").forEach(function (p) { p.classList.remove("active"); p.hidden = true; });
   btn.classList.add("active"); btn.setAttribute("aria-selected", "true"); btn.setAttribute("tabindex", "0");
   var panel = $("panel-" + btn.dataset.tab); panel.classList.add("active"); panel.hidden = false;
+  var modDrawer = $("modoptionsSection");
+  if (modDrawer) modDrawer.hidden = !(btn.dataset.tab === "defs" || btn.dataset.tab === "units");
   if (moveFocus) btn.focus();
   if (btn.dataset.tab === "library") renderLibrary();
 }
@@ -1067,8 +1152,9 @@ $("defsCopyAll").onclick = function () {
   copyCommandSet(function () { return collectCommands(defs); }, "No tweakdefs to copy");
 };
 function copyCombined() {
-  copyCommandSet(collectCombinedCommands, "No tweakdefs or tweakunits to copy");
+  copyCommandSet(collectCombinedCommands, "No commands to copy yet");
 }
+if ($("copyAllForBar")) $("copyAllForBar").onclick = copyAllForBar;
 $("defsCopyCombined").onclick = copyCombined;
 $("resetAll").onclick = function () { copyText(resetAllCommands().join("\n")); };
 $("unitsCopyAll").onclick = function () {
@@ -1243,5 +1329,333 @@ function createPreviewToggleHandler(button, pre, content) {
     }
   };
 }
+function collectSettingsAndLobbyCommands() {
+  return collectLobbyCommands(lobbyState).concat(collectModoptionCommands(ModoptionsCatalog, modoptionOverrides));
+}
+
+function updateModoptionsSummary() {
+  var modCmds = collectModoptionCommands(ModoptionsCatalog, modoptionOverrides);
+  var lobbyCmds = collectLobbyCommands(lobbyState);
+  var total = modCmds.length + lobbyCmds.length;
+  var summary = $("modoptionsSummary");
+  if (summary) {
+    var parts = [];
+    if (modCmds.length) parts.push(modCmds.length + " setting" + (modCmds.length === 1 ? "" : "s"));
+    if (lobbyCmds.length) parts.push(lobbyCmds.length + " lobby");
+    summary.textContent = total ? parts.join(" · ") : "0 active";
+    summary.className = "section-pill" + (total ? " is-active" : "");
+  }
+  var preview = $("modoptionsPreview");
+  if (preview && !preview.hidden) {
+    var all = lobbyCmds.concat(modCmds);
+    preview.textContent = all.length ? all.join("\n") : "(no non-default settings or lobby commands yet)";
+  }
+}
+
+function syncLobbyControls() {
+  var enabledEl = $("lobbyEnabled");
+  var fieldsEl = $("lobbyFields");
+  if (enabledEl) enabledEl.checked = !!lobbyState.enabled;
+  if (fieldsEl) fieldsEl.hidden = !lobbyState.enabled;
+  if ($("lobbyRename")) $("lobbyRename").value = lobbyState.rename || "";
+  if ($("lobbyPreset")) $("lobbyPreset").value = lobbyState.preset || "";
+  if ($("lobbyMap")) $("lobbyMap").value = lobbyState.map || "";
+  if ($("lobbyExtra")) $("lobbyExtra").value = lobbyState.extra || "";
+}
+
+function renderModoptionPresets() {
+  var host = $("modoptionsPresets");
+  if (!host) return;
+  var fragment = document.createDocumentFragment();
+  MODOPTION_PRESETS.forEach(function (preset) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = preset.label;
+    btn.title = preset.desc || "";
+    btn.setAttribute("data-preset-id", preset.id);
+    btn.onclick = function () {
+      Object.keys(preset.overrides).forEach(function (key) {
+        modoptionOverrides[key] = preset.overrides[key];
+      });
+      saveEditorState();
+      renderModoptions();
+      toast("Applied preset: " + preset.label);
+    };
+    fragment.appendChild(btn);
+  });
+  host.replaceChildren(fragment);
+}
+
+function getEffectiveOptionValue(option) {
+  if (Object.prototype.hasOwnProperty.call(modoptionOverrides, option.key)) {
+    return modoptionOverrides[option.key];
+  }
+  return option.def;
+}
+
+function setModoptionOverride(option, value) {
+  if (isOptionModified(option, value)) {
+    modoptionOverrides[option.key] = value;
+  } else {
+    delete modoptionOverrides[option.key];
+  }
+  saveEditorState();
+  updateModoptionsSummary();
+}
+
+function renderModoptions() {
+  updateModoptionsSummary();
+  var listEl = $("modoptionsList");
+  if (!listEl) return;
+
+  var options = Array.isArray(ModoptionsCatalog.options) ? ModoptionsCatalog.options : [];
+  var sections = Array.isArray(ModoptionsCatalog.sections) ? ModoptionsCatalog.sections : [];
+  if (!options.length) {
+    var empty = document.createElement("div");
+    empty.className = "slot empty";
+    empty.textContent = "Game settings catalog is not loaded.";
+    listEl.replaceChildren(empty);
+    return;
+  }
+
+  var query = ($("modoptionsSearch") ? $("modoptionsSearch").value : "").trim().toLowerCase();
+  var modifiedOnly = !!($("modoptionsModifiedOnly") && $("modoptionsModifiedOnly").checked);
+  var showHidden = !!($("modoptionsShowHidden") && $("modoptionsShowHidden").checked);
+
+  var filtered = options.filter(function (opt) {
+    var modified = isOptionModified(opt, getEffectiveOptionValue(opt));
+    if (opt.hidden && !showHidden && !modified) return false;
+    if (modifiedOnly && !modified) return false;
+    if (!query) return true;
+    return opt.name.toLowerCase().indexOf(query) !== -1 ||
+      opt.key.toLowerCase().indexOf(query) !== -1 ||
+      (opt.desc && opt.desc.toLowerCase().indexOf(query) !== -1);
+  });
+
+  if (!filtered.length) {
+    var none = document.createElement("div");
+    none.className = "slot empty";
+    none.textContent = modifiedOnly ? "No modified game settings match your filter." : "No game settings match your search.";
+    listEl.replaceChildren(none);
+    return;
+  }
+
+  var grouped = Object.create(null);
+  filtered.forEach(function (opt) {
+    var sec = opt.section || "other";
+    if (!grouped[sec]) grouped[sec] = [];
+    grouped[sec].push(opt);
+  });
+
+  var orderedSections = [];
+  sections.forEach(function (sec) {
+    if (grouped[sec.key]) orderedSections.push(sec);
+  });
+  Object.keys(grouped).forEach(function (secKey) {
+    if (!sections.some(function (s) { return s.key === secKey; })) {
+      orderedSections.push({ key: secKey, name: secKey, desc: "", hidden: false });
+    }
+  });
+
+  var fragment = document.createDocumentFragment();
+  orderedSections.forEach(function (sec, idx) {
+    var groupOpts = grouped[sec.key];
+    var modCount = groupOpts.filter(function (o) { return isOptionModified(o, getEffectiveOptionValue(o)); }).length;
+    var details = document.createElement("details");
+    details.className = "modoptions-group";
+    if (query || modifiedOnly || modCount > 0 || idx === 0) details.open = true;
+
+    var summary = document.createElement("summary");
+    var title = document.createElement("span");
+    title.textContent = sec.name || sec.key;
+    var count = document.createElement("span");
+    count.className = "modoptions-group-count";
+    count.textContent = modCount ? modCount + " changed · " + groupOpts.length + " total" : groupOpts.length + " options";
+    summary.appendChild(title);
+    summary.appendChild(count);
+    details.appendChild(summary);
+
+    var itemsWrap = document.createElement("div");
+    itemsWrap.className = "modoptions-group-items";
+
+    groupOpts.forEach(function (opt) {
+      var val = getEffectiveOptionValue(opt);
+      var modified = isOptionModified(opt, val);
+      var row = document.createElement("div");
+      row.className = "modoption-row" + (modified ? " is-modified" : "");
+      row.setAttribute("data-option-key", opt.key);
+
+      var info = document.createElement("div");
+      info.className = "modoption-info";
+      var rowTitle = document.createElement("div");
+      rowTitle.className = "modoption-title";
+      var labelSpan = document.createElement("span");
+      labelSpan.textContent = opt.name || opt.key;
+      var keySpan = document.createElement("span");
+      keySpan.className = "modoption-key";
+      keySpan.textContent = opt.key;
+      rowTitle.appendChild(labelSpan);
+      rowTitle.appendChild(keySpan);
+      info.appendChild(rowTitle);
+      if (opt.desc) {
+        var desc = document.createElement("p");
+        desc.className = "modoption-desc";
+        desc.textContent = opt.desc;
+        info.appendChild(desc);
+      }
+
+      var control = document.createElement("div");
+      control.className = "modoption-control";
+
+      function refreshRowState(nextVal) {
+        setModoptionOverride(opt, nextVal);
+        var nowMod = isOptionModified(opt, getEffectiveOptionValue(opt));
+        row.className = "modoption-row" + (nowMod ? " is-modified" : "");
+        resetBtn.hidden = !nowMod;
+        var nextGroupMod = groupOpts.filter(function (o) { return isOptionModified(o, getEffectiveOptionValue(o)); }).length;
+        count.textContent = nextGroupMod ? nextGroupMod + " changed · " + groupOpts.length + " total" : groupOpts.length + " options";
+      }
+
+      var inputEl;
+      if (opt.type === "bool") {
+        inputEl = document.createElement("input");
+        inputEl.type = "checkbox";
+        inputEl.checked = !!val;
+        inputEl.setAttribute("aria-label", opt.name || opt.key);
+        inputEl.onchange = function () {
+          refreshRowState(!!inputEl.checked);
+        };
+      } else if (opt.type === "list") {
+        inputEl = document.createElement("select");
+        inputEl.setAttribute("aria-label", opt.name || opt.key);
+        (opt.items || []).forEach(function (item) {
+          var optEl = document.createElement("option");
+          optEl.value = item.key;
+          optEl.textContent = item.name || item.key;
+          if (String(val) === String(item.key)) optEl.selected = true;
+          inputEl.appendChild(optEl);
+        });
+        inputEl.value = String(val);
+        inputEl.onchange = function () {
+          refreshRowState(inputEl.value);
+        };
+      } else if (opt.type === "number") {
+        inputEl = document.createElement("input");
+        inputEl.type = "number";
+        inputEl.value = String(val);
+        inputEl.setAttribute("aria-label", opt.name || opt.key);
+        if (typeof opt.min === "number") inputEl.setAttribute("min", String(opt.min));
+        if (typeof opt.max === "number") inputEl.setAttribute("max", String(opt.max));
+        if (typeof opt.step === "number") inputEl.setAttribute("step", String(opt.step));
+        inputEl.oninput = function () {
+          refreshRowState(inputEl.value);
+        };
+      } else {
+        inputEl = document.createElement("input");
+        inputEl.type = "text";
+        inputEl.value = String(val == null ? "" : val);
+        inputEl.setAttribute("aria-label", opt.name || opt.key);
+        if (opt.hint) inputEl.placeholder = opt.hint;
+        inputEl.oninput = function () {
+          refreshRowState(inputEl.value);
+        };
+      }
+
+      var resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "btn-ghost modoption-reset";
+      resetBtn.textContent = "Default";
+      resetBtn.hidden = !modified;
+      resetBtn.onclick = function () {
+        delete modoptionOverrides[opt.key];
+        saveEditorState();
+        renderModoptions();
+      };
+
+      control.appendChild(inputEl);
+      control.appendChild(resetBtn);
+      row.appendChild(info);
+      row.appendChild(control);
+      itemsWrap.appendChild(row);
+    });
+
+    details.appendChild(itemsWrap);
+    fragment.appendChild(details);
+  });
+
+  listEl.replaceChildren(fragment);
+}
+
+function wireModoptionsUi() {
+  renderModoptionPresets();
+  syncLobbyControls();
+  if ($("modoptionsReset")) {
+    $("modoptionsReset").onclick = function () {
+      modoptionOverrides = Object.create(null);
+      lobbyState = { enabled: false, rename: "", preset: "", map: "", extra: "" };
+      syncLobbyControls();
+      saveEditorState();
+      renderModoptions();
+      toast("Game settings & lobby commands reset to defaults");
+    };
+  }
+  if ($("lobbyEnabled")) {
+    $("lobbyEnabled").onchange = function () {
+      lobbyState.enabled = !!$("lobbyEnabled").checked;
+      if ($("lobbyFields")) $("lobbyFields").hidden = !lobbyState.enabled;
+      saveEditorState();
+      updateModoptionsSummary();
+    };
+  }
+  [["lobbyRename", "rename"], ["lobbyPreset", "preset"], ["lobbyMap", "map"], ["lobbyExtra", "extra"]].forEach(function (pair) {
+    var el = $(pair[0]);
+    if (!el) return;
+    el.oninput = function () {
+      lobbyState[pair[1]] = el.value;
+      saveEditorState();
+      updateModoptionsSummary();
+    };
+  });
+  if ($("modoptionsSearch")) {
+    $("modoptionsSearch").oninput = function () {
+      clearTimeout(modoptionsSearchTimer);
+      modoptionsSearchTimer = setTimeout(renderModoptions, 120);
+    };
+  }
+  if ($("modoptionsSearchClear")) {
+    $("modoptionsSearchClear").onclick = function () {
+      if ($("modoptionsSearch")) $("modoptionsSearch").value = "";
+      clearTimeout(modoptionsSearchTimer);
+      renderModoptions();
+      if ($("modoptionsSearch")) $("modoptionsSearch").focus();
+    };
+  }
+  if ($("modoptionsModifiedOnly")) $("modoptionsModifiedOnly").onchange = renderModoptions;
+  if ($("modoptionsShowHidden")) $("modoptionsShowHidden").onchange = renderModoptions;
+  if ($("modoptionsCopyOnly")) {
+    $("modoptionsCopyOnly").onclick = function () {
+      copyCommandSet(collectSettingsAndLobbyCommands, "No changed game settings or lobby commands to copy");
+    };
+  }
+  if ($("modoptionsPreviewToggle") && $("modoptionsPreview")) {
+    $("modoptionsPreviewToggle").onclick = function () {
+      var pre = $("modoptionsPreview");
+      var btn = $("modoptionsPreviewToggle");
+      var opening = pre.hidden;
+      pre.hidden = !opening;
+      btn.setAttribute("aria-expanded", opening ? "true" : "false");
+      btn.textContent = opening ? "Hide commands" : "Show commands";
+      if (opening) {
+        var cmds = collectSettingsAndLobbyCommands();
+        pre.textContent = cmds.length ? cmds.join("\n") : "(no non-default settings or lobby commands yet)";
+      } else {
+        pre.textContent = "";
+      }
+    };
+  }
+}
+
 loadEditorState();
+wireModoptionsUi();
+renderModoptions();
 renderAll();

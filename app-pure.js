@@ -506,6 +506,91 @@
     return resetCommands("tweakunits").concat(resetCommands("tweakdefs"));
   }
 
+  /* ---------- modoptions & multiplayer lobby commands ---------- */
+  var MODOPTION_PRESETS = [
+    { id: "legion", label: "Legion", desc: "Enable Legion faction", overrides: { experimentallegionfaction: true } },
+    { id: "raptors-legion", label: "Raptors + Legion", desc: "Legion faction + Hard Raptors (add Raptors AI in BAR)", overrides: { experimentallegionfaction: true, raptor_difficulty: "hard" } },
+    { id: "scavs-legion", label: "Scavengers + Legion", desc: "Legion faction + Hard Scavengers (add Scavengers AI in BAR)", overrides: { experimentallegionfaction: true, scav_difficulty: "hard" } },
+    { id: "extra-units", label: "Extra + Scav Units", desc: "Enable Extra Units & Scavengers Units packs", overrides: { experimentalextraunits: true, scavunitsforplayers: true } }
+  ];
+
+  function normalizeOptionBool(value) {
+    if (typeof value === "boolean") return value;
+    if (typeof value === "number") return value !== 0;
+    if (typeof value === "string") {
+      var trimmed = value.trim().toLowerCase();
+      if (trimmed === "1" || trimmed === "true") return true;
+      if (trimmed === "0" || trimmed === "false" || trimmed === "") return false;
+    }
+    return Boolean(value);
+  }
+
+  function isOptionModified(option, value) {
+    if (!option || value === undefined || value === null) return false;
+    if (option.type === "bool") {
+      return normalizeOptionBool(value) !== normalizeOptionBool(option.def);
+    }
+    if (option.type === "number") {
+      if (value === "") return false;
+      var num = Number(value);
+      var defNum = Number(option.def);
+      if (!isFinite(num)) return false;
+      return num !== defNum;
+    }
+    var str = String(value).replace(/[\r\n]+/g, " ").trim();
+    var defStr = String(option.def == null ? "" : option.def).replace(/[\r\n]+/g, " ").trim();
+    return str !== defStr;
+  }
+
+  function formatModoptionCommand(option, value) {
+    if (!option || !option.key || !isOptionModified(option, value)) return null;
+    var formatted;
+    if (option.type === "bool") {
+      formatted = normalizeOptionBool(value) ? "1" : "0";
+    } else if (option.type === "number") {
+      var num = Number(value);
+      if (!isFinite(num)) return null;
+      formatted = String(num);
+    } else {
+      formatted = String(value).replace(/[\r\n]+/g, " ").trim();
+      if (!formatted && option.type === "list") return null;
+    }
+    return "!bset " + option.key + " " + formatted;
+  }
+
+  function collectModoptionCommands(catalog, overrides) {
+    if (!catalog || !Array.isArray(catalog.options) || !overrides) return [];
+    var cmds = [];
+    for (var i = 0; i < catalog.options.length; i++) {
+      var opt = catalog.options[i];
+      if (!Object.prototype.hasOwnProperty.call(overrides, opt.key)) continue;
+      var cmd = formatModoptionCommand(opt, overrides[opt.key]);
+      if (cmd) cmds.push(cmd);
+    }
+    return cmds;
+  }
+
+  function collectLobbyCommands(lobbyState) {
+    if (!lobbyState || !lobbyState.enabled) return [];
+    var cmds = [];
+    function cleanLine(val) {
+      return String(val == null ? "" : val).replace(/[\r\n]+/g, " ").trim();
+    }
+    var rename = cleanLine(lobbyState.rename);
+    var preset = cleanLine(lobbyState.preset);
+    var map = cleanLine(lobbyState.map);
+    if (rename) cmds.push("$rename " + rename);
+    if (preset) cmds.push("!preset " + preset);
+    if (map) cmds.push("!map " + map);
+    if (lobbyState.extra) {
+      String(lobbyState.extra).split(/\r?\n/).forEach(function (line) {
+        var trimmed = line.trim();
+        if (trimmed) cmds.push(trimmed);
+      });
+    }
+    return cmds;
+  }
+
   return {
     MAX_SLOTS: MAX_SLOTS,
     getLimit: getLimit,
@@ -526,6 +611,11 @@
     findUnsupportedTweakUnitFieldSources: findUnsupportedTweakUnitFieldSources,
     findDuplicateDstDetails: findDuplicateDstDetails,
     resetCommands: resetCommands,
-    resetAllCommands: resetAllCommands
+    resetAllCommands: resetAllCommands,
+    MODOPTION_PRESETS: MODOPTION_PRESETS,
+    isOptionModified: isOptionModified,
+    formatModoptionCommand: formatModoptionCommand,
+    collectModoptionCommands: collectModoptionCommands,
+    collectLobbyCommands: collectLobbyCommands
   };
 });
