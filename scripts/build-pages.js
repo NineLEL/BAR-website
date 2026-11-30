@@ -2,27 +2,7 @@
 
 const fs = require("fs");
 const path = require("path");
-
-const SITE_FILES = ["index.html", "styles.css", "app-pure.js", "app-library.js", "app.js"];
-
-function luaFiles(dir, prefix) {
-  let entries;
-  try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
-  } catch (error) {
-    if (error.code === "ENOENT") return [];
-    throw error;
-  }
-  const files = [];
-  entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-  for (const entry of entries) {
-    const relative = prefix ? prefix + "/" + entry.name : entry.name;
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) files.push.apply(files, luaFiles(fullPath, relative));
-    else if (entry.isFile() && entry.name.toLowerCase().endsWith(".lua")) files.push(relative);
-  }
-  return files;
-}
+const { KINDS, SITE_FILES, scanLuaFiles } = require("../server");
 
 function buildPages(root, outputDir) {
   const tweaksDir = path.join(root, "tweaks");
@@ -30,8 +10,8 @@ function buildPages(root, outputDir) {
   const state = JSON.parse(fs.readFileSync(defaultsPath, "utf8"));
   const library = { defs: [], units: [] };
 
-  for (const kind of ["defs", "units"]) {
-    for (const name of luaFiles(path.join(tweaksDir, kind), "")) {
+  for (const kind of KINDS) {
+    for (const name of scanLuaFiles(path.join(tweaksDir, kind), "", { throwOnError: true })) {
       const content = fs.readFileSync(path.join(tweaksDir, kind, ...name.split("/")), "utf8");
       library[kind].push({ name, enabled: state[kind + "/" + name] !== false, chars: content.length, content });
     }

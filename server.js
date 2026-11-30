@@ -14,6 +14,26 @@ const fs = require("fs");
 const path = require("path");
 
 const KINDS = ["defs", "units"];
+const SITE_FILES = ["index.html", "styles.css", "app-pure.js", "app-library.js", "app.js"];
+
+function scanLuaFiles(dir, prefix, options) {
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch (error) {
+    if (options && options.throwOnError && error.code !== "ENOENT") throw error;
+    return [];
+  }
+  const files = [];
+  entries.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+  for (const entry of entries) {
+    const rel = prefix ? prefix + "/" + entry.name : entry.name;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) files.push.apply(files, scanLuaFiles(full, rel, options));
+    else if (entry.isFile() && entry.name.toLowerCase().endsWith(".lua")) files.push(rel);
+  }
+  return files;
+}
 
 function terminalStyle(text, code) {
   if (!process.stdout.isTTY || process.env.NO_COLOR !== undefined || process.env.FORCE_COLOR === "0") return text;
@@ -61,24 +81,12 @@ function createLibrary(config) {
   function writeState(st) {
     fs.writeFileSync(config.stateFile, JSON.stringify(st, null, 2) + "\n");
   }
-  function luaFiles(dir, prefix) {
-    const out = [];
-    let entries = [];
-    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return out; }
-    for (const entry of entries) {
-      const rel = prefix ? prefix + "/" + entry.name : entry.name;
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) out.push.apply(out, luaFiles(full, rel));
-      else if (entry.isFile() && entry.name.toLowerCase().endsWith(".lua")) out.push(rel);
-    }
-    return out;
-  }
   function listTweaks() {
     const state = readState();
     const out = { defs: [], units: [] };
     for (const kind of KINDS) {
       const dir = path.join(config.tweaksDir, kind);
-      const files = luaFiles(dir, "");
+      const files = scanLuaFiles(dir, "");
       files.sort();
       for (const name of files) {
         const key = kind + "/" + name;
@@ -94,7 +102,7 @@ function createLibrary(config) {
     const files = [config.stateFile];
     for (const kind of KINDS) {
       const dir = path.join(config.tweaksDir, kind);
-      luaFiles(dir, "").forEach(function (name) { files.push(path.join(dir, ...name.split("/"))); });
+      scanLuaFiles(dir, "").forEach(function (name) { files.push(path.join(dir, ...name.split("/"))); });
     }
     files.sort();
     return JSON.stringify(files.map(function (file) {
@@ -134,7 +142,7 @@ const MIME = {
   ".json": "application/json; charset=utf-8",
   ".png": "image/png"
 };
-const STATIC_FILES = new Set(["index.html", "styles.css", "app-pure.js", "app-library.js", "app.js", "library.json"]);
+const STATIC_FILES = new Set(SITE_FILES.concat(["library.json"]));
 function serveStatic(root, res, urlPath) {
   let rel;
   try {
@@ -295,7 +303,7 @@ if (require.main === module) {
 
 // Compatibility wrappers initialize a non-listening, non-writing default instance
 // only when a legacy export is accessed. New callers should use createServer(options).
-const exportsObject = { createServer: createServer, createConfiguration: createConfiguration, KINDS: KINDS };
+const exportsObject = { createServer: createServer, createConfiguration: createConfiguration, KINDS: KINDS, SITE_FILES: SITE_FILES, scanLuaFiles: scanLuaFiles };
 for (const name of ["safeName", "listTweaks", "libraryVersion", "watchLibraryUpdates", "readState", "writeState", "serveStatic", "readBody", "ensureDirs", "getPaths"]) {
   exportsObject[name] = function () {
     return getDefaultInstance()[name].apply(null, arguments);

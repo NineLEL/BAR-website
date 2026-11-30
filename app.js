@@ -18,6 +18,7 @@ var mergeTweakUnits = Pure.mergeTweakUnits;
 var planChunks = Pure.planChunks;
 var findDuplicateDstDetails = Pure.findDuplicateDstDetails;
 var findDuplicateTweakUnitKeyDetails = Pure.findDuplicateTweakUnitKeyDetails;
+var findUnsupportedTweakUnitFieldSources = Pure.findUnsupportedTweakUnitFieldSources;
 var splitTweakUnitsSource = Pure.splitTweakUnitsSource;
 var resetAllCommands = Pure.resetAllCommands;
 
@@ -99,7 +100,6 @@ function libFetch() {
 var libraryRequest = 0, libraryRendered = false, librarySearchTimer = null;
 var libraryToggleQueues = Object.create(null);
 var libraryFolderState = Object.create(null);
-var libraryFileStates = Object.create(null);
 
 function toggleLibraryFile(kind, name, enabled) {
   var key = kind + "/" + name;
@@ -165,7 +165,6 @@ function renderLibGroup(el, kind, files) {
     fragment.appendChild(none); el.replaceChildren(fragment);
     return;
   }
-  var openByFolder = Object.create(null);
   var query = ($("libSearch") ? $("libSearch").value : "").toLowerCase();
   var enabledOnly = !!($("libEnabledOnly") && $("libEnabledOnly").checked);
   var filtered = files.filter(function (f) {
@@ -192,7 +191,7 @@ function renderLibGroup(el, kind, files) {
     details.className = "library-group";
     details.setAttribute("data-folder", folder);
     details.open = Object.prototype.hasOwnProperty.call(libraryFolderState, folderKey) ? libraryFolderState[folderKey] : true;
-    details.onchange = function () { libraryFolderState[folderKey] = details.open; };
+    details.ontoggle = function () { libraryFolderState[folderKey] = details.open; };
     var summary = document.createElement("summary");
     var summaryTitle = document.createElement("span");
     summaryTitle.className = "library-group-title";
@@ -221,8 +220,7 @@ function renderLibGroup(el, kind, files) {
     actions.appendChild(createButtons(actionConfigs));
     details.appendChild(summary); details.appendChild(actions);
     groupFiles.forEach(function (f) {
-      var stateKey = kind + "/" + f.name;
-      renderLibraryFile(details, f, kind, stateKey, groupFiles, summaryCount, fileIndexes);
+      renderLibraryFile(details, f, kind, groupFiles, summaryCount, fileIndexes);
     });
     var bulk = document.createElement("div"); bulk.className = "library-group-bulk";
     var bulkConfigs = [true, false].map(function (enable) {
@@ -285,7 +283,7 @@ libFetch();
 watchLibrary();
 
 function useUrlSafe() {
-  var cb = (typeof document !== "undefined") ? document.getElementById("b64url") : null;
+  var cb = (typeof document !== "undefined") ? $("b64url") : null;
   return !!(cb && cb.checked);
 }
 function getLimit() { return Pure.getLimit($("charLimit").value); }
@@ -338,6 +336,7 @@ function makeGroup(kind, inputsEl, slotsEl) {
     serverSnippets: [],
     // packed lua per slot after Auto-pack; null = 1:1 mapping snippet[i] -> slot[i]
     packed: null,
+    packedNames: null,
     packNotice: null,
     slotRenderTimer: null
   };
@@ -355,11 +354,11 @@ function updateGroupState(g, updates) {
 }
 
 function clearGroupSnippets(g) {
-  updateGroupState(g, { snippets: [""], packed: null, packNotice: null });
+  updateGroupState(g, { snippets: [""], packed: null, packedNames: null, packNotice: null });
 }
 
 function clearGroupPacked(g) {
-  updateGroupState(g, { packed: null, packNotice: null });
+  updateGroupState(g, { packed: null, packedNames: null, packNotice: null });
 }
 
 function exampleText(kind) {
@@ -367,6 +366,14 @@ function exampleText(kind) {
     return "-- example: double metal cost of all T2 units\nfor name,ud in pairs(UnitDefs) do\n  local tech = ud.customparams and ud.customparams.techlevel or 1\n  if tech >= 2 then ud.metalcost = (ud.metalcost or 0) * 2 end\nend";
   }
   return "-- example tweakunits table\n{\n  armpw = { metalcost = 10, energycost = 10, },\n  corak = { metalcost = 10, energycost = 10, },\n}";
+}
+
+function setSnippetCollapsed(box, textarea, button, collapsed) {
+  textarea.style.display = collapsed ? "none" : "block";
+  textarea.hidden = collapsed;
+  box.classList.toggle("is-collapsed", collapsed);
+  button.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  button.textContent = collapsed ? "Show script" : "Hide script";
 }
 
 function renderInputs(g) {
@@ -403,12 +410,7 @@ function renderInputs(g) {
     lt.id = "server-script-" + g.kind + "-" + index;
     lt.setAttribute("aria-labelledby", ll.id);
     lhbtn.onclick = function () {
-      var hidden = lt.style.display === "none";
-      lt.style.display = hidden ? "block" : "none";
-      lt.hidden = !hidden;
-      lock.classList.toggle("is-collapsed", !hidden);
-      lhbtn.setAttribute("aria-expanded", hidden ? "true" : "false");
-      lhbtn.textContent = hidden ? "Hide script" : "Show script";
+      setSnippetCollapsed(lock, lt, lhbtn, lt.style.display !== "none");
     };
     lh.appendChild(lhbtn);
     lock.appendChild(lh); lock.appendChild(lt);
@@ -459,12 +461,7 @@ function renderInputs(g) {
     hide.setAttribute("aria-expanded", "true"); hide.setAttribute("aria-controls", "manual-script-" + g.kind + "-" + i); ta.id = "manual-script-" + g.kind + "-" + i;
     ta.setAttribute("aria-labelledby", lab.id);
     hide.onclick = function () {
-      var hidden = ta.style.display === "none";
-      ta.style.display = hidden ? "block" : "none";
-      ta.hidden = !hidden;
-      box.classList.toggle("is-collapsed", !hidden);
-      hide.setAttribute("aria-expanded", hidden ? "true" : "false");
-      hide.textContent = hidden ? "Hide script" : "Show script";
+      setSnippetCollapsed(box, ta, hide, ta.style.display !== "none");
     };
     var fmt = document.createElement("button");
     fmt.type = "button";
@@ -500,11 +497,7 @@ function renderInputs(g) {
       charBadge.textContent = ta.value.length + " chars";
       clearGroupPacked(g);
       if (ta.style.display === "none") {
-        ta.style.display = "block";
-        ta.hidden = false;
-        box.classList.remove("is-collapsed");
-        hide.setAttribute("aria-expanded", "true");
-        hide.textContent = "Hide script";
+        setSnippetCollapsed(box, ta, hide, false);
       }
       saveEditorState();
       renderSlots(g);
@@ -769,7 +762,9 @@ function autoPack(g) {
   // Pack everything flowing into the slots: enabled tweaks/ library files first, then manual snippets.
   var items = (g.serverSnippets || []).map(function (f) { return { name: f.name, text: f.text }; });
   g.snippets.forEach(function (s, i) { items.push({ name: "Snippet " + (i + 1), text: s }); });
-  items = items.filter(function (it) { return it.text.trim() !== ""; });
+  items = items.filter(function (it) { return it.text.trim() !== ""; }).map(function (it, idx) {
+    return { name: it.name, sourceName: it.name, sourceIndex: idx, text: it.text };
+  });
   if (!items.length) { toast("Nothing to pack"); return; }
   if (items.length > 60) { toast("Too many snippets"); return; }
 
@@ -925,11 +920,12 @@ function autoPack(g) {
 function collectCommands(g) {
   var srcs = slotSources(g);
   var cmds = [];
+  var urlSafe = useUrlSafe();
   for (var idx = 0; idx < srcs.length && idx < MAX_SLOTS; idx++) {
     if (!srcs[idx].trim()) continue;
-    var minified = luaMinify(srcs[idx]);
-    if (g.kind === "tweakunits") mergeTweakUnits([minified]);
-    cmds.push(buildCommand(g.kind, idx, minified, useUrlSafe()).cmd);
+    var compiled = compileSlot(g.kind, idx, srcs[idx], urlSafe);
+    if (compiled.err) throw new Error(compiled.err);
+    cmds.push(compiled.cmd);
   }
   return cmds;
 }
@@ -949,24 +945,43 @@ function copyCommandSet(collect, emptyMessage) {
   }
 }
 
-function copyText(t) {
-  function done() { toast("Copied (" + t.length + " chars)"); }
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(t).then(done, function () { fallback(); });
-  } else fallback();
+function writeClipboard(text, onSuccess, onError) {
   function fallback() {
-    var ta = document.createElement("textarea");
-    ta.value = t; document.body.appendChild(ta); ta.select();
-    try { document.execCommand("copy"); done(); } catch (e) { toast("Copy failed — select manually"); }
-    document.body.removeChild(ta);
+    var field = document.createElement("textarea");
+    field.value = text;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.appendChild(field);
+    field.select();
+    var succeeded = false;
+    try { succeeded = document.execCommand("copy"); } catch (e) { succeeded = false; }
+    document.body.removeChild(field);
+    if (succeeded) onSuccess();
+    else onError();
   }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try { navigator.clipboard.writeText(text).then(onSuccess, fallback); }
+    catch (e) { fallback(); }
+  } else fallback();
+}
+
+function copyText(t) {
+  writeClipboard(
+    t,
+    function () { toast("Copied (" + t.length + " chars)"); },
+    function () { toast("Copy failed — select manually"); }
+  );
 }
 
 var toastTimer = null;
+var toastHideTimer = null;
 var toastEl = null;
 function toast(msg) {
   var el = $("toast");
   if (!el) { el = document.createElement("div"); el.id = "toast"; el.className = "toast"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite"); el.setAttribute("aria-atomic", "true"); el.setAttribute("tabindex", "0"); document.body.appendChild(el); }
+  clearTimeout(toastHideTimer);
+  toastHideTimer = null;
   el.textContent = msg;
   el.hidden = false;
   el.style.display = "flex";
@@ -983,7 +998,9 @@ function toast(msg) {
 function dismissToast() {
   if (!toastEl) return;
   toastEl.classList.remove("is-visible");
-  setTimeout(function () {
+  clearTimeout(toastHideTimer);
+  toastHideTimer = setTimeout(function () {
+    toastHideTimer = null;
     if (toastEl) {
       toastEl.style.display = "none";
       toastEl.hidden = true;
@@ -1016,8 +1033,8 @@ document.querySelectorAll(".tab").forEach(function (btn) {
   };
 });
 
-$("defsAdd").onclick = function () { defs.snippets.push(""); defs.packed = null; defs.packedNames = null; saveEditorState(); renderInputs(defs); };
-$("unitsAdd").onclick = function () { units.snippets.push(""); units.packed = null; units.packedNames = null; saveEditorState(); renderInputs(units); };
+$("defsAdd").onclick = function () { defs.snippets.push(""); clearGroupPacked(defs); saveEditorState(); renderInputs(defs); };
+$("unitsAdd").onclick = function () { units.snippets.push(""); clearGroupPacked(units); saveEditorState(); renderInputs(units); };
 $("defsPack").onclick = function () { autoPack(defs); };
 $("unitsPack").onclick = function () { autoPack(units); };
 
@@ -1035,8 +1052,8 @@ if (document && document.addEventListener) {
   });
 }
 
-$("defsClear").onclick = function () { defs.snippets = [""]; defs.packed = null; defs.packedNames = null; saveEditorState(); renderAll(); };
-$("unitsClear").onclick = function () { units.snippets = [""]; units.packed = null; units.packedNames = null; saveEditorState(); renderAll(); };
+$("defsClear").onclick = function () { clearGroupSnippets(defs); saveEditorState(); renderInputs(defs); renderSlots(defs); };
+$("unitsClear").onclick = function () { clearGroupSnippets(units); saveEditorState(); renderInputs(units); renderSlots(units); };
 $("defsCopyAll").onclick = function () {
   copyCommandSet(function () { return collectCommands(defs); }, "No tweakdefs to copy");
 };
@@ -1055,7 +1072,7 @@ $("charLimit").oninput = function () {
   clearTimeout(charLimitTimer);
   charLimitTimer = setTimeout(function () { renderSlots(defs); renderSlots(units); }, 120);
 };
-$("b64url").onchange = function () { saveEditorState(); renderAll(); };
+$("b64url").onchange = function () { saveEditorState(); renderSlots(defs); renderSlots(units); };
 
 $("decodeBtn").onclick = function () {
   var parsed = Pure.parseDecodeInput($("decodeInput").value);
@@ -1122,27 +1139,13 @@ $("utilityCopy").onclick = function () {
     utilitySetStatus("There is no output to copy.", true);
     return;
   }
-  function copied() { utilitySetStatus("Output copied to clipboard."); }
-  function fallbackCopy() {
-    var field = document.createElement("textarea");
-    field.value = output;
-    field.setAttribute("readonly", "");
-    field.style.position = "fixed";
-    field.style.opacity = "0";
-    document.body.appendChild(field);
-    field.select();
-    var succeeded = false;
-    try { succeeded = document.execCommand("copy"); } catch (e) { succeeded = false; }
-    document.body.removeChild(field);
-    if (succeeded) copied();
-    else utilitySetStatus("Could not copy output. Select it and copy manually.", true);
-  }
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    try { navigator.clipboard.writeText(output).then(copied, fallbackCopy); }
-    catch (e) { utilitySetStatus("Could not copy output. Select it and copy manually.", true); }
-  } else fallbackCopy();
+  writeClipboard(
+    output,
+    function () { utilitySetStatus("Output copied to clipboard."); },
+    function () { utilitySetStatus("Could not copy output. Select it and copy manually.", true); }
+  );
 };
-function renderLibraryFile(container, f, kind, stateKey, groupFiles, summaryCount, fileIndexes) {
+function renderLibraryFile(container, f, kind, groupFiles, summaryCount, fileIndexes) {
   var div = document.createElement("div");
   div.className = "slot" + (f.enabled ? "" : " empty");
   var head = document.createElement("header");
@@ -1159,7 +1162,7 @@ function renderLibraryFile(container, f, kind, stateKey, groupFiles, summaryCoun
   nm.textContent = f.name;
   checkboxLabel.appendChild(nm);
   checkboxLabel.setAttribute("aria-label", (f.enabled ? "Disable " : "Enable ") + f.name);
-  cb.onchange = createFileToggleHandler(f, cb, div, checkboxLabel, groupFiles, summaryCount, kind, stateKey);
+  cb.onchange = createFileToggleHandler(f, cb, div, checkboxLabel, groupFiles, summaryCount, kind);
   left.appendChild(checkboxLabel);
   var st = document.createElement("span");
   st.className = "stats";
@@ -1186,12 +1189,11 @@ function renderLibraryFile(container, f, kind, stateKey, groupFiles, summaryCoun
   container.appendChild(div);
 }
 
-function createFileToggleHandler(f, cb, div, checkboxLabel, groupFiles, summaryCount, kind, stateKey) {
+function createFileToggleHandler(f, cb, div, checkboxLabel, groupFiles, summaryCount, kind) {
   return function () {
     var nextEnabled = !!cb.checked;
     var prevEnabled = !!f.enabled;
     f.enabled = nextEnabled;
-    libraryFileStates[stateKey] = nextEnabled;
     div.className = "slot" + (nextEnabled ? "" : " empty");
     checkboxLabel.setAttribute("aria-label", (nextEnabled ? "Disable " : "Enable ") + f.name);
     summaryCount.textContent = groupFiles.filter(function (gf) { return gf.enabled; }).length + "/" + groupFiles.length + " enabled";
@@ -1202,7 +1204,6 @@ function createFileToggleHandler(f, cb, div, checkboxLabel, groupFiles, summaryC
       if (!r || !r.ok) throw new Error("Toggle failed");
     }, function () {
       f.enabled = prevEnabled;
-      libraryFileStates[stateKey] = prevEnabled;
       cb.checked = prevEnabled;
       div.className = "slot" + (prevEnabled ? "" : " empty");
       checkboxLabel.setAttribute("aria-label", (prevEnabled ? "Disable " : "Enable ") + f.name);

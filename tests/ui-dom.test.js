@@ -420,3 +420,52 @@ test("Library tab toggles optimistically without refetching and filters enabled 
   assert.equal(prevented, true);
   assert.equal(app.doc.getElementById("tab-units").getAttribute("aria-selected"), "true");
 });
+
+test("UI packs tweakunits cleanly, reports distinct overflow blockers, and preserves input nodes on b64url toggle", async () => {
+  const libData = {
+    defs: [
+      { name: "alpha.lua", enabled: true, chars: 12, content: "local a = 1\n" },
+      { name: "beta.lua", enabled: true, chars: 12, content: "local b = 2\n" },
+    ],
+    units: [
+      { name: "arm/pawns.lua", enabled: true, chars: 26, content: "{ armpw = { maxthisunit = 1 } }" },
+      { name: "cor/ak.lua", enabled: true, chars: 26, content: "{ corak = { maxthisunit = 1 } }" },
+    ],
+  };
+  const app = mountApp({ libData });
+  await Promise.resolve();
+
+  // 1. unitsPack should pack tweakunits without ReferenceError on findUnsupportedTweakUnitFieldSources
+  app.doc.getElementById("unitsPack").onclick();
+  assert.equal(app.doc.getElementById("unitsSlotSummary").textContent, "1/30 active · packed");
+  assert.equal(app.doc.getElementById("unitsPackNotice").textContent, "");
+
+  // 2. Overflowing autoPack with distinct oversized sources should report each distinct source name
+  const libDataOverflow = {
+    defs: [
+      { name: "alpha.lua", enabled: true, chars: 920, content: "local a = '" + "a".repeat(900) + "'" },
+      { name: "beta.lua", enabled: true, chars: 920, content: "local b = '" + "b".repeat(900) + "'" },
+    ],
+    units: [],
+  };
+  const overflowApp = mountApp({ libData: libDataOverflow });
+  await Promise.resolve();
+  overflowApp.doc.getElementById("charLimit").value = "1000";
+  const defsManual = overflowApp.doc.getElementById("defsInputs").querySelectorAll(".snippet").find((el) => !el.classList.contains("locked")).querySelector("textarea");
+  defsManual.value = "local big = '" + "x".repeat(900) + "'";
+  defsManual.oninput();
+  overflowApp.doc.getElementById("defsPack").onclick();
+  const notice = overflowApp.doc.getElementById("defsPackNotice").textContent;
+  assert.match(notice, /Auto-pack not applied/);
+  assert.match(notice, /tweaks\/defs\/alpha\.lua \(\d+ chars over limit\)/);
+  assert.match(notice, /tweaks\/defs\/beta\.lua \(\d+ chars over limit\)/);
+  assert.match(notice, /Snippet 1 \(\d+ chars over limit\)/);
+
+  // 3. Toggling b64url should re-render slots without destroying/recreating existing input textareas
+  const beforeTa = app.doc.getElementById("defsInputs").querySelectorAll(".snippet").find((el) => !el.classList.contains("locked")).querySelector("textarea");
+  const b64url = app.doc.getElementById("b64url");
+  b64url.checked = false;
+  b64url.onchange();
+  const afterTa = app.doc.getElementById("defsInputs").querySelectorAll(".snippet").find((el) => !el.classList.contains("locked")).querySelector("textarea");
+  assert.equal(afterTa, beforeTa);
+});

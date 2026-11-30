@@ -9,6 +9,10 @@
   else root.BARAppPure = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   var MAX_SLOTS = 30;
+  var textEncoder = new TextEncoder();
+  var textDecoder = new TextDecoder();
+  var LONG_OPEN_RE = /\[(=*)\[/y;
+  var NUMBER_RE = /(?:0[xX][0-9A-Fa-f]+(?:\.(?!\.)[0-9A-Fa-f]*)?(?:[pP][+-]?[0-9]+)?|[0-9]+(?:\.(?!\.)[0-9]*)?(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?)/y;
 
   function getLimit(value) {
     var v = parseInt(value, 10);
@@ -18,7 +22,7 @@
 
   /* ---------- UTF-8 safe base64 ---------- */
   function b64encode(str, urlSafe) {
-    var bytes = new TextEncoder().encode(str);
+    var bytes = textEncoder.encode(str);
     var bin = "";
     var CH = 0x8000;
     for (var i = 0; i < bytes.length; i += CH) {
@@ -37,7 +41,7 @@
     var bin = atob(clean);
     var bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder().decode(bytes);
+    return textDecoder.decode(bytes);
   }
 
   /* ---------- Lua minifier ----------
@@ -70,7 +74,8 @@
       }
     }
     function longOpen(at) {
-      var m = /^\[(=*)\[/.exec(src.slice(at));
+      LONG_OPEN_RE.lastIndex = at;
+      var m = LONG_OPEN_RE.exec(src);
       return m ? { open: m[0], close: "]" + m[1] + "]" } : null;
     }
     function scanLong(at, bracket, startLine, startColumn, isComment) {
@@ -142,7 +147,8 @@
       }
 
       if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(src[i + 1] || ""))) {
-        var number = src.slice(i).match(/^(?:0[xX][0-9A-Fa-f]+(?:\.(?!\.)[0-9A-Fa-f]*)?(?:[pP][+-]?[0-9]+)?|[0-9]+(?:\.(?!\.)[0-9]*)?(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?)/);
+        NUMBER_RE.lastIndex = i;
+        var number = NUMBER_RE.exec(src);
         if (number) {
           var numberEnd = i + number[0].length;
           add(number[0], "number", start, startLine, startColumn, numberEnd);
@@ -153,7 +159,7 @@
 
       var op = null;
       for (var oi = 0; oi < operators.length; oi++) {
-        if (src.slice(i, i + operators[oi].length) === operators[oi]) { op = operators[oi]; break; }
+        if (src.startsWith(operators[oi], i)) { op = operators[oi]; break; }
       }
       var symbol = op || c;
       var symbolEnd = i + symbol.length;
@@ -249,44 +255,45 @@
       : { key: "(unknown key)", b64: input.split(/\s+/).pop() };
   }
 
+  /* Extract the inner field text of one standalone tweakunits table source. */
+  function extractTweakUnitInner(s) {
+    var source = String(s == null ? "" : s);
+    var tokens = luaTokenize(source, true);
+    var significant = tokens.filter(function (token) { return token.kind !== "comment"; });
+    if (!significant.length) return "";
+    if (significant[0].text !== "{") {
+      throw new SyntaxError("Expected a standalone tweakunits table starting with '{'");
+    }
+
+    var depth = 0, closeIndex = -1;
+    for (var i = 0; i < significant.length; i++) {
+      if (significant[i].text === "{") depth++;
+      else if (significant[i].text === "}") {
+        depth--;
+        if (depth < 0) throw new SyntaxError("Unexpected '}' in tweakunits table");
+        if (depth === 0) { closeIndex = i; break; }
+      }
+    }
+    if (closeIndex < 0) throw new SyntaxError("Unclosed '{' in tweakunits table");
+    if (closeIndex !== significant.length - 1) {
+      throw new SyntaxError("Unexpected content after the tweakunits table");
+    }
+
+    var innerStart = significant[0].end, innerEnd = significant[closeIndex].start;
+    var parts = [], cursor = innerStart;
+    tokens.forEach(function (token) {
+      if (token.kind !== "comment" || token.start < innerStart || token.end > innerEnd) return;
+      parts.push(source.slice(cursor, token.start));
+      parts.push(token.text.replace(/[^\r\n]/g, " "));
+      cursor = token.end;
+    });
+    parts.push(source.slice(cursor, innerEnd));
+    return parts.join("").trim().replace(/,+$/, "");
+  }
+
   /* Merge standalone tweakunits table sources into one table source. */
   function mergeTweakUnits(sources) {
-    var inners = [];
-    sources.forEach(function (s) {
-      var source = String(s == null ? "" : s);
-      var tokens = luaTokenize(source, true);
-      var significant = tokens.filter(function (token) { return token.kind !== "comment"; });
-      if (!significant.length) return;
-      if (significant[0].text !== "{") {
-        throw new SyntaxError("Expected a standalone tweakunits table starting with '{'");
-      }
-
-      var depth = 0, closeIndex = -1;
-      for (var i = 0; i < significant.length; i++) {
-        if (significant[i].text === "{") depth++;
-        else if (significant[i].text === "}") {
-          depth--;
-          if (depth < 0) throw new SyntaxError("Unexpected '}' in tweakunits table");
-          if (depth === 0) { closeIndex = i; break; }
-        }
-      }
-      if (closeIndex < 0) throw new SyntaxError("Unclosed '{' in tweakunits table");
-      if (closeIndex !== significant.length - 1) {
-        throw new SyntaxError("Unexpected content after the tweakunits table");
-      }
-
-      var innerStart = significant[0].end, innerEnd = significant[closeIndex].start;
-      var parts = [], cursor = innerStart;
-      tokens.forEach(function (token) {
-        if (token.kind !== "comment" || token.start < innerStart || token.end > innerEnd) return;
-        parts.push(source.slice(cursor, token.start));
-        parts.push(token.text.replace(/[^\r\n]/g, " "));
-        cursor = token.end;
-      });
-      parts.push(source.slice(cursor, innerEnd));
-      var inner = parts.join("").trim().replace(/,+$/, "");
-      if (inner) inners.push(inner);
-    });
+    var inners = sources.map(extractTweakUnitInner);
     return "{ " + inners.filter(Boolean).join(", ") + " }";
   }
 
@@ -294,11 +301,10 @@
   function planChunks(kind, minis, limit, urlSafe) {
     var n = minis.length;
     if (!n) return { chunks: [], sizes: [], oversized: [], overflow: [] };
-    function pick(list) { return list.map(function (k) { return minis[k]; }); }
-    function joined(list) {
-      var items = pick(list);
-      if (kind === "tweakdefs") return items.join("\n");
-      return mergeTweakUnits(items);
+    var inners = kind === "tweakdefs" ? null : minis.map(extractTweakUnitInner);
+    function joinedRange(start, end) {
+      if (kind === "tweakdefs") return minis.slice(start, end + 1).join("\n");
+      return "{ " + inners.slice(start, end + 1).filter(Boolean).join(", ") + " }";
     }
     function sizeOf(luaSrc) {
       var b = b64encode(luaSrc, urlSafe);
@@ -306,29 +312,28 @@
       return cmdPrefix(kind, MAX_SLOTS - 1).length + b.length;
     }
     var best = new Array(n + 1);
-    best[n] = { count: 0, waste: 0, next: n };
+    best[n] = { count: 0, waste: 0, next: n, size: 0 };
     for (var i = n - 1; i >= 0; i--) {
       var choice = null;
       for (var end = i; end < n; end++) {
-        var indexes = [];
-        for (var k = i; k <= end; k++) indexes.push(k);
-        var size = sizeOf(joined(indexes));
+        var size = sizeOf(joinedRange(i, end));
         if (end > i && size > limit) break;
         var tail = best[end + 1];
-        var option = { count: tail.count + 1, waste: Math.max(0, limit - size) + tail.waste, next: end + 1 };
+        var option = { count: tail.count + 1, waste: Math.max(0, limit - size) + tail.waste, next: end + 1, size: size };
         if (choice === null || option.count < choice.count || (option.count === choice.count && option.waste < choice.waste)) choice = option;
       }
       best[i] = choice;
     }
     var chunks = [];
+    var sizes = [];
     for (var at = 0; at < n;) {
       var stop = best[at] && best[at].next > at ? best[at].next : at + 1;
       var chunk = [];
       for (var x = at; x < stop; x++) chunk.push(x);
       chunks.push(chunk);
+      sizes.push(best[at].size);
       at = stop;
     }
-    var sizes = chunks.map(function (chunk) { return sizeOf(joined(chunk)); });
     var oversized = [];
     var overflow = [];
     chunks.forEach(function (chunk, slot) {
