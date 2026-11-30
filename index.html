@@ -42,6 +42,11 @@
     <div class="hero-content">
       <h2>Tweak Packer for BAR</h2>
       <p>Compose and encode Lua snippets into tweakdefs and tweakunits slots. Auto-pack multiple tweaks into fewer commands, respecting the 16,384-character lobby message limit.</p>
+      <div class="hero-steps" aria-label="Three simple steps">
+        <div class="hero-step"><span class="step-badge">1</span><span>Pick tweaks &amp; options</span></div>
+        <div class="hero-step"><span class="step-badge">2</span><span>Click <strong>Copy all for BAR</strong></span></div>
+        <div class="hero-step"><span class="step-badge">3</span><span>Paste into BAR chat</span></div>
+      </div>
       <div class="hero-features">
         <div class="feature">
           <strong>tweakdefs</strong> — Execute arbitrary Lua with UnitDefs in scope
@@ -149,6 +154,13 @@
     </nav>
 
     <div class="toolbar global-toolbar" role="toolbar" aria-label="Global actions">
+      <button id="copyAllForBar" type="button" class="primary copy-all-bar" title="Auto-pack if needed and copy all game settings, lobby commands, tweakunits, and tweakdefs in BAR order">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+          <rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M10.5 5.5V3.75A1.25 1.25 0 0 0 9.25 2.5H3.75A1.25 1.25 0 0 0 2.5 3.75v6.5a1.25 1.25 0 0 0 1.25 1.25H5.5" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        Copy all for BAR
+      </button>
       <button id="resetAll" type="button" class="btn-subtle" title="Copy 60 reset commands covering tweakunits 0-29 and tweakdefs 0-29">
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
           <path d="M3.25 7.5A4.75 4.75 0 1 1 4.6 11.1M2.5 4.5v3h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -157,6 +169,81 @@
       </button>
     </div>
   </div>
+
+  <details id="modoptionsSection" class="modoptions-drawer">
+    <summary class="modoptions-summary">
+      <span class="howto-caret" aria-hidden="true"></span>
+      <span class="modoptions-summary-title">Game settings &amp; lobby commands</span>
+      <span class="modoptions-summary-hint">Optional BAR modoptions &amp; multiplayer setup included in <strong>Copy all for BAR</strong></span>
+      <span id="modoptionsSummary" class="section-pill" aria-live="polite">0 active</span>
+    </summary>
+    <div class="modoptions-body">
+      <div class="modoptions-presets-bar">
+        <div class="modoptions-presets-head">
+          <span class="modoptions-block-label">1-click presets</span>
+          <div id="modoptionsPresets" class="modoptions-presets"></div>
+          <button id="modoptionsReset" type="button" class="btn-ghost danger-ghost">Reset settings</button>
+        </div>
+        <p class="modoptions-note">For Raptors or Scavengers, add the Raptors/Scavengers AI in your BAR lobby.</p>
+      </div>
+
+      <div class="lobby-commands">
+        <label class="switch-control lobby-toggle" for="lobbyEnabled">
+          <input id="lobbyEnabled" type="checkbox">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>Include multiplayer lobby commands</span>
+          <span class="lobby-toggle-hint">Multiplayer only — leave off for Singleplayer</span>
+        </label>
+        <div id="lobbyFields" class="lobby-fields" hidden>
+          <div class="lobby-fields-grid">
+            <label class="lobby-field" for="lobbyRename">
+              <span>Room name (<code>$rename</code>)</span>
+              <input id="lobbyRename" type="text" placeholder="e.g. Custom Raptors + Legion">
+            </label>
+            <label class="lobby-field" for="lobbyPreset">
+              <span>Lobby preset (<code>!preset</code>)</span>
+              <input id="lobbyPreset" type="text" placeholder="e.g. coop" title="Runs first so it won't overwrite your !bset settings">
+              <small>Runs first so it won't overwrite your <code>!bset</code> settings.</small>
+            </label>
+            <label class="lobby-field" for="lobbyMap">
+              <span>Map (<code>!map</code>)</span>
+              <input id="lobbyMap" type="text" placeholder="e.g. All That Glitters v2.2">
+            </label>
+          </div>
+          <label class="lobby-field lobby-extra-field" for="lobbyExtra">
+            <span>Extra commands (one per line, e.g. <code>!addbot</code> or <code>!addbox</code>)</span>
+            <textarea id="lobbyExtra" rows="2" placeholder="!addbot ..."></textarea>
+          </label>
+        </div>
+      </div>
+
+      <div class="modoptions-controls">
+        <div class="library-search-wrap">
+          <label class="library-search-label" for="modoptionsSearch">Search BAR game settings</label>
+          <div class="library-search">
+            <input id="modoptionsSearch" type="search" autocomplete="off" placeholder="Filter by setting name, key (e.g. legion, raptor, metal), or description...">
+            <button id="modoptionsSearchClear" type="button" aria-label="Clear game settings search">Clear</button>
+          </div>
+        </div>
+        <label class="library-filter-toggle switch-control" for="modoptionsModifiedOnly">
+          <input id="modoptionsModifiedOnly" type="checkbox">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>Changed only</span>
+        </label>
+        <label class="library-filter-toggle switch-control" for="modoptionsShowHidden">
+          <input id="modoptionsShowHidden" type="checkbox">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>Show hidden</span>
+        </label>
+        <div class="toolbar modoptions-toolbar">
+          <button id="modoptionsCopyOnly" type="button" class="copy-primary">Copy settings only</button>
+          <button id="modoptionsPreviewToggle" type="button" class="btn-ghost" aria-expanded="false" aria-controls="modoptionsPreview">Show commands</button>
+        </div>
+      </div>
+      <pre id="modoptionsPreview" class="mono output modoptions-preview" hidden></pre>
+      <div id="modoptionsList" class="modoptions-list"></div>
+    </div>
+  </details>
 
   <section id="panel-defs" class="panel active" role="tabpanel" aria-labelledby="tab-defs" tabindex="0">
     <div class="workflow-actions" aria-label="Tweakdefs actions">
@@ -383,6 +470,7 @@
 <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <script defer src="app-pure.js"></script>
 <script defer src="app-library.js"></script>
+<script defer src="modoptions-catalog.js"></script>
 <script defer src="app.js"></script>
 </body>
 </html>

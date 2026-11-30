@@ -210,13 +210,25 @@ function mountApp(options = {}) {
   });
 
   [
-    "resetAll", "defsAdd", "unitsAdd", "defsPack", "unitsPack",
+    "copyAllForBar", "resetAll", "defsAdd", "unitsAdd", "defsPack", "unitsPack",
     "defsClear", "unitsClear", "defsCopyAll", "defsCopyCombined",
     "unitsCopyAll", "unitsCopyCombined", "defsLibReload", "unitsLibReload",
     "libReload", "libEnableAll", "libDisableAll", "libSearchClear",
+    "modoptionsReset", "modoptionsSearchClear", "modoptionsCopyOnly", "modoptionsPreviewToggle",
     "decodeBtn", "utilityEncode", "utilityDecode", "utilityMinify",
     "utilityPrettify", "utilityClear", "utilityUseOutput", "utilityCopy",
   ].forEach((id) => addEl("button", id));
+
+  addEl("details", "modoptionsSection", { open: false, hidden: false });
+  addEl("span", "modoptionsSummary", { class: "section-pill" });
+  addEl("div", "modoptionsPresets");
+  addEl("input", "lobbyEnabled", { checked: false });
+  addEl("div", "lobbyFields", { hidden: true });
+  ["lobbyRename", "lobbyPreset", "lobbyMap", "modoptionsSearch"].forEach((id) => addEl("input", id, { value: "" }));
+  addEl("textarea", "lobbyExtra", { value: "" });
+  ["modoptionsModifiedOnly", "modoptionsShowHidden"].forEach((id) => addEl("input", id, { checked: false }));
+  addEl("pre", "modoptionsPreview", { hidden: true });
+  addEl("div", "modoptionsList");
 
   [
     "defsInputs", "defsPackNotice", "defsSlots",
@@ -262,12 +274,61 @@ function mountApp(options = {}) {
     fetchVersion: () => Promise.resolve({ version: "static" }),
   };
 
+  const copiedTexts = [];
+  const sampleCatalog = options.catalog || {
+    sections: [
+      { key: "options_experimental", name: "Experimental", desc: "", weight: 1, hidden: false },
+      { key: "raptor_defense_options", name: "Raptors", desc: "", weight: 4, hidden: false },
+      { key: "scav_defense_options", name: "Scavengers", desc: "", weight: 3, hidden: false },
+      { key: "options_extra", name: "Extras", desc: "", weight: 2, hidden: false },
+    ],
+    options: [
+      { key: "experimentallegionfaction", name: "Legion Faction", desc: "3rd faction", type: "bool", section: "options_experimental", def: false, hidden: false },
+      {
+        key: "raptor_difficulty",
+        name: "Base Difficulty",
+        desc: "Raptors difficulty",
+        type: "list",
+        section: "raptor_defense_options",
+        def: "normal",
+        hidden: false,
+        items: [
+          { key: "normal", name: "Normal", desc: "Normal" },
+          { key: "hard", name: "Hard", desc: "Hard" },
+        ],
+      },
+      {
+        key: "scav_difficulty",
+        name: "Base Difficulty",
+        desc: "Scavs difficulty",
+        type: "list",
+        section: "scav_defense_options",
+        def: "normal",
+        hidden: false,
+        items: [
+          { key: "normal", name: "Normal", desc: "Normal" },
+          { key: "hard", name: "Hard", desc: "Hard" },
+        ],
+      },
+      { key: "experimentalextraunits", name: "Extra Units Pack", desc: "", type: "bool", section: "options_extra", def: false, hidden: false },
+      { key: "scavunitsforplayers", name: "Scavengers Units Pack", desc: "", type: "bool", section: "options_extra", def: false, hidden: false },
+    ],
+  };
+
   const sandbox = {
     BARAppPure: pure,
     BARLibraryApi: libraryApi,
+    BARModoptionsCatalog: sampleCatalog,
     document: doc,
     window: {},
-    navigator: {},
+    navigator: {
+      clipboard: {
+        writeText: (text) => {
+          copiedTexts.push(text);
+          return Promise.resolve();
+        },
+      },
+    },
     localStorage: {
       getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
       setItem: (k, v) => storageMap.set(k, String(v)),
@@ -293,6 +354,7 @@ function mountApp(options = {}) {
     doc,
     sandbox,
     storageMap,
+    copiedTexts,
     getFetchCalls: () => fetchCalls,
     getToggleCalls: () => toggleCalls,
     flushTimers: () => {
@@ -468,4 +530,69 @@ test("UI packs tweakunits cleanly, reports distinct overflow blockers, and prese
   b64url.onchange();
   const afterTa = app.doc.getElementById("defsInputs").querySelectorAll(".snippet").find((el) => !el.classList.contains("locked")).querySelector("textarea");
   assert.equal(afterTa, beforeTa);
+});
+
+test("Modoptions presets, lobby ordering, Copy all for BAR auto-pack & failure guard, and persistence", async () => {
+  const storageMap = new Map();
+  const app = mountApp({ storageMap });
+  await Promise.resolve();
+
+  // 1. Apply 1-click preset
+  const presetBtn = app.doc.getElementById("modoptionsPresets").querySelectorAll("button")
+    .find((b) => b.getAttribute("data-preset-id") === "raptors-legion");
+  assert.ok(presetBtn);
+  presetBtn.onclick();
+  assert.equal(app.doc.getElementById("modoptionsSummary").textContent, "2 settings");
+
+  // 2. Enable optional multiplayer lobby commands
+  const lobbyEnabled = app.doc.getElementById("lobbyEnabled");
+  lobbyEnabled.checked = true;
+  lobbyEnabled.onchange();
+  assert.equal(app.doc.getElementById("lobbyFields").hidden, false);
+
+  const lobbyPreset = app.doc.getElementById("lobbyPreset");
+  lobbyPreset.value = "coop";
+  lobbyPreset.oninput();
+  const lobbyExtra = app.doc.getElementById("lobbyExtra");
+  lobbyExtra.value = "!addbot 1";
+  lobbyExtra.oninput();
+  assert.equal(app.doc.getElementById("modoptionsSummary").textContent, "2 settings · 2 lobby");
+
+  // 3. Copy all for BAR should auto-pack unpacked snippets and copy in order: lobby -> modoptions -> tweakunits -> tweakdefs
+  app.doc.getElementById("copyAllForBar").onclick();
+  await Promise.resolve();
+  assert.equal(app.copiedTexts.length, 1);
+  const lines = app.copiedTexts[0].split("\n");
+  assert.equal(lines[0], "!preset coop");
+  assert.equal(lines[1], "!addbot 1");
+  assert.equal(lines[2], "!bset experimentallegionfaction 1");
+  assert.equal(lines[3], "!bset raptor_difficulty hard");
+  assert.match(lines[4], /^!bset tweakunits /);
+  assert.match(lines[5], /^!bset tweakdefs /);
+  assert.match(app.doc.getElementById("toast").textContent, /^Copied 6 commands! Paste into BAR chat/);
+
+  // 4. Persistence: reboot with same storageMap restores modoptions & lobby state
+  const rebooted = mountApp({ storageMap });
+  await Promise.resolve();
+  assert.equal(rebooted.doc.getElementById("modoptionsSummary").textContent, "2 settings · 2 lobby");
+  assert.equal(rebooted.doc.getElementById("lobbyEnabled").checked, true);
+  assert.equal(rebooted.doc.getElementById("lobbyPreset").value, "coop");
+  assert.equal(rebooted.doc.getElementById("lobbyExtra").value, "!addbot 1");
+
+  // 5. Tab visibility: modoptionsSection hides on library/decode/utilities and returns on defs/units
+  rebooted.doc.getElementById("tab-library").onclick();
+  assert.equal(rebooted.doc.getElementById("modoptionsSection").hidden, true);
+  rebooted.doc.getElementById("tab-units").onclick();
+  assert.equal(rebooted.doc.getElementById("modoptionsSection").hidden, false);
+
+  // 6. Copy all for BAR aborts without copying if a snippet fails packing
+  const manualTa = rebooted.doc.getElementById("defsInputs").querySelectorAll(".snippet")
+    .find((el) => !el.classList.contains("locked")).querySelector("textarea");
+  manualTa.value = 'local broken = "unterminated';
+  manualTa.oninput();
+  const countBefore = rebooted.copiedTexts.length;
+  rebooted.doc.getElementById("copyAllForBar").onclick();
+  await Promise.resolve();
+  assert.equal(rebooted.copiedTexts.length, countBefore);
+  assert.match(rebooted.doc.getElementById("toast").textContent, /Could not pack tweakdefs/);
 });

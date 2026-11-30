@@ -15,7 +15,7 @@ const fs = require("fs");
 const path = require("path");
 
 const KINDS = ["defs", "units"];
-const SITE_FILES = ["index.html", "styles.css", "app-pure.js", "app-library.js", "app.js"];
+const SITE_FILES = ["index.html", "styles.css", "app-pure.js", "app-library.js", "modoptions-catalog.js", "app.js"];
 
 function scanLuaFiles(dir, prefix, options) {
   let entries;
