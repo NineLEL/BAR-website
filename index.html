@@ -4,138 +4,223 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="dark">
-<title>BAR Tweak Packer — tweakdefs &amp; tweakunits</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f0ab3c'/%3E%3Cpath d='M16 5L26 10.5v11L16 27 6 21.5v-11L16 5zm0 3.2L9 12v8l7 3.8 7-3.8v-8l-7-3.8z' fill='%23171005'/%3E%3Cpath d='M16 11.5l4.5 2.5v5L16 21.5 11.5 19v-5L16 11.5z' fill='%23171005'/%3E%3C/svg%3E">
+<title>BAR Tweak Packer</title>
+<link rel="icon" type="image/svg+xml" href="bar-logo.svg">
 <link rel="stylesheet" href="styles.css">
-<script defer src="https://cdn.jsdelivr.net/npm/iconify-icon@3.0.5/dist/iconify-icon.min.js"></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
-<header class="topbar">
-  <div class="topbar-inner">
-    <div class="brand">
-      <span class="logo" aria-hidden="true">BAR</span>
-      <div class="brand-copy">
-        <h1>Tweak Packer</h1>
-        <p class="brand-subtitle">tweakdefs &amp; tweakunits (slots 0&ndash;29)</p>
+<div class="topbar-wrap">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">
+        <img class="bar-brand-logo" src="bar-logo.svg" alt="Beyond All Reason" width="52" height="22">
+        <span class="brand-title">Packer</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a class="site-nav-link active" href="index.html" aria-current="page">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <rect x="2.25" y="2.25" width="4.75" height="4.75" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+            <rect x="9" y="2.25" width="4.75" height="4.75" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+            <rect x="2.25" y="9" width="4.75" height="4.75" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+            <rect x="9" y="9" width="4.75" height="4.75" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          <span>Packer</span>
+        </a>
+        <a class="site-nav-link" href="guide.html">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M6.75 5.5L10.75 8L6.75 10.5V5.5Z" fill="currentColor"/>
+          </svg>
+          <span>Start</span>
+        </a>
+        <a class="site-nav-link" href="guide-library.html">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M2 4.25A1.25 1.25 0 0 1 3.25 3h3l1.35 1.5h5.15A1.25 1.25 0 0 1 14 5.75v6A1.25 1.25 0 0 1 12.75 13h-9.5A1.25 1.25 0 0 1 2 11.75v-7.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+          <span>Library</span>
+        </a>
+        <a class="site-nav-link" href="guide-writing.html">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M5.5 4.25L2 8l3.5 3.75M10.5 4.25L14 8l-3.5 3.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Lua</span>
+        </a>
+        <a class="site-nav-link" href="guide-troubleshooting.html">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M6.4 6.2a1.7 1.7 0 0 1 3.25.55c0 1.05-1.65 1.35-1.65 2.4M8 11.6h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span>FAQ</span>
+        </a>
+      </nav>
+
+      <div class="limits" role="region" aria-label="Output settings">
+        <label class="limit-label" for="charLimit" title="Teiserver caps lobby messages at 16,384 chars incl. command">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M2.5 5.5h11M2.5 10.5h7M11.5 9l2 1.5-2 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="sr-only">Max chars</span>
+          <input id="charLimit" type="number" aria-label="Max chars" aria-describedby="charLimitHint" value="16384" min="1000" max="65536" step="1">
+        </label>
+        <span id="charLimitHint" class="sr-only">Teiserver caps messages at 16,384 chars including command prefix.</span>
+        <div class="limit-divider" aria-hidden="true"></div>
+        <label class="limit-toggle switch-control" for="b64url" title="URL-safe Base64 (-_ instead of +/, no = padding), required by BAR's lobby !bset tweak decoder.">
+          <input id="b64url" type="checkbox" checked aria-label="Base64URL output (BAR default)">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span class="switch-label">B64URL</span>
+        </label>
       </div>
     </div>
-
-    <div class="limits" role="region" aria-label="Output settings">
-      <label class="limit-label" for="charLimit" title="Teiserver caps lobby messages at 16,384 chars incl. command">
-        <span>Max chars</span>
-        <input id="charLimit" type="number" aria-describedby="charLimitHint" value="16384" min="1000" max="65536" step="1">
-      </label>
-      <span id="charLimitHint" class="sr-only">Teiserver caps messages at 16,384 chars including command prefix.</span>
-      <div class="limit-divider" aria-hidden="true"></div>
-      <label class="limit-toggle switch-control" for="b64url" title="URL-safe Base64 (-_ instead of +/, no = padding), required by BAR's lobby !bset tweak decoder. Uncheck only for legacy standard Base64 tools.">
-        <input id="b64url" type="checkbox" checked aria-label="Base64URL output (BAR default)">
-        <span class="switch-track" aria-hidden="true"></span>
-        <span class="switch-label">Base64URL</span>
-      </label>
-    </div>
-  </div>
-</header>
+  </header>
+</div>
 
 <main id="main-content" tabindex="-1">
-  <section class="hero">
-    <div class="hero-content">
-      <h2>Tweak Packer for BAR</h2>
-      <p>Compose and encode Lua snippets into tweakdefs and tweakunits slots. Auto-pack multiple tweaks into fewer commands, respecting the 16,384-character lobby message limit.</p>
-      <div class="hero-steps" aria-label="Three simple steps">
-        <div class="hero-step"><span class="step-badge">1</span><span>Pick tweaks &amp; options</span></div>
-        <div class="hero-step"><span class="step-badge">2</span><span>Click <strong>Copy all for BAR</strong></span></div>
-        <div class="hero-step"><span class="step-badge">3</span><span>Paste into BAR chat</span></div>
-      </div>
-      <div class="hero-features">
-        <div class="feature">
-          <strong>tweakdefs</strong> — Execute arbitrary Lua with UnitDefs in scope
-        </div>
-        <div class="feature">
-          <strong>tweakunits</strong> — Deep-merge custom unit definitions into the game
-        </div>
-        <div class="feature">
-          <strong>Auto-pack</strong> — Combine multiple snippets while respecting message limits
-        </div>
-      </div>
+  <section class="hero-editorial" aria-label="Introduction">
+    <img class="hero-bar-mark" src="bar-logo.svg" alt="Beyond All Reason" width="88" height="38">
+    <h1>BAR tweaks, made <span class="hero-emphasis">simple</span></h1>
+
+    <div class="hero-flow-cue" aria-label="Pick, Pack, Paste">
+      <span class="hero-flow-pill">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+          <rect x="1.5" y="4.5" width="13" height="7" rx="3.5" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="11" cy="8" r="2" fill="currentColor"/>
+        </svg>
+        Pick
+      </span>
+      <svg class="hero-flow-arrow" viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+        <path d="M3.5 8h9M9 4.5L12.5 8 9 11.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="hero-flow-pill">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+          <path d="M2.5 5L8 2l5.5 3v6L8 14l-5.5-3V5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M8 8v6M2.5 5L8 8l5.5-3" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+        </svg>
+        Pack
+      </span>
+      <svg class="hero-flow-arrow" viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+        <path d="M3.5 8h9M9 4.5L12.5 8 9 11.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="hero-flow-pill">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+          <path d="M3 3.5h10a1.5 1.5 0 0 1 1.5 1.5v5.5A1.5 1.5 0 0 1 13 12H7l-3.5 2.25V12H3a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 3 3.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
+        Paste
+      </span>
+    </div>
+
+    <div class="hero-actions">
+      <button id="heroPickTweaks" type="button" class="btn-hero-primary">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+          <path d="M2 4.25A1.25 1.25 0 0 1 3.25 3h3l1.35 1.5h5.15A1.25 1.25 0 0 1 14 5.75v6A1.25 1.25 0 0 1 12.75 13h-9.5A1.25 1.25 0 0 1 2 11.75v-7.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
+        <span>Pick Tweaks</span>
+      </button>
+      <a class="btn-hero-secondary" href="guide.html">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+          <path d="M3 3.25A1.25 1.25 0 0 1 4.25 2H13v11.5H4.25A1.25 1.25 0 0 1 3 12.25v-9Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M3 11.25h10" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <span>Guide</span>
+      </a>
     </div>
   </section>
 
-  <section class="howto" aria-label="Quick start guide">
-    <details class="howto-details">
-      <summary class="howto-heading">
-        <iconify-icon class="howto-caret" icon="lucide:chevron-right" width="14" height="14" aria-hidden="true"></iconify-icon>
-        <span class="howto-title">How to use</span>
-        <span class="howto-summary-copy">Add Lua, auto-pack into slots 0&ndash;29, and paste <code>!bset</code> commands into lobby chat.</span>
-      </summary>
-      <ol class="howto-steps">
-        <li>
-          <span class="step-number" aria-hidden="true">01</span>
-          <div class="howto-step-copy">
-            <h3>Load a library <span class="step-optional">Optional</span></h3>
-            <p>On the hosted site, choose files from the published library; your enable/disable choices are saved in this browser. For local library editing, run <code>node server.js</code>, add <code>.lua</code> files to <code>tweaks/defs</code> or <code>tweaks/units</code>, then pick them in the library tab.</p>
-          </div>
-        </li>
-        <li>
-          <span class="step-number" aria-hidden="true">02</span>
-          <div class="howto-step-copy">
-            <h3>Add your Lua</h3>
-            <p>Use <strong>tweakdefs</strong> for runnable Lua (with <code>UnitDefs</code> in scope), or <strong>tweakunits</strong> for a Lua unit table. Library files work too.</p>
-          </div>
-        </li>
-        <li>
-          <span class="step-number" aria-hidden="true">03</span>
-          <div class="howto-step-copy">
-            <h3>Check your slots</h3>
-            <p>Your tweaks are minified and encoded for you. A slot turns red if its command is over the character limit.</p>
-          </div>
-        </li>
-        <li>
-          <span class="step-number" aria-hidden="true">04</span>
-          <div class="howto-step-copy">
-            <h3>Pack when ready</h3>
-            <p><strong>Auto-pack</strong> combines snippets in source order into as few slots as possible without exceeding the limit. Unterminated literals/comments or unsafe tweakunits tables stop the pack without partial output.</p>
-          </div>
-        </li>
-        <li>
-          <span class="step-number" aria-hidden="true">05</span>
-          <div class="howto-step-copy">
-            <h3>Copy &amp; send</h3>
-            <p>Copy a slot or all commands, then paste each command into BAR lobby chat.</p>
-          </div>
-        </li>
-        <li>
-          <span class="step-number" aria-hidden="true">06</span>
-          <div class="howto-step-copy">
-            <h3>Reset whenever</h3>
-            <p>Use <strong>Copy reset commands</strong> and paste the commands into chat to clear all tweakdefs and tweakunits slots.</p>
-          </div>
-        </li>
-      </ol>
-    </details>
+  <section class="steps-dark-band" aria-label="Three steps">
+    <div class="steps-band-header">
+      <h2>3 steps</h2>
+    </div>
+    <div class="sticky-notes-grid" role="list">
+      <div class="sticky-note sticky-note-mint" role="listitem">
+        <div class="sticky-note-top">
+          <span class="sticky-note-num" aria-hidden="true">1</span>
+          <svg class="sticky-note-illustration" viewBox="0 0 48 48" width="44" height="44" fill="none" aria-hidden="true">
+            <rect x="6" y="13" width="36" height="22" rx="11" fill="#131922"/>
+            <circle cx="31" cy="24" r="7" fill="#bbf7d0"/>
+            <path d="M28.2 24.2l1.9 1.9 3.8-3.9" stroke="#131922" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h3>Pick</h3>
+        <p class="sticky-note-cue">Library &rarr; ON</p>
+      </div>
+
+      <div class="sticky-flow-arrow" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+          <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="sticky-note sticky-note-yellow" role="listitem">
+        <div class="sticky-note-top">
+          <span class="sticky-note-num" aria-hidden="true">2</span>
+          <svg class="sticky-note-illustration" viewBox="0 0 48 48" width="44" height="44" fill="none" aria-hidden="true">
+            <path d="M10 17l14-8 14 8v14l-14 8-14-8V17Z" stroke="#131922" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M10 17l14 8 14-8M24 25v14" stroke="#131922" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M20 14l4 4 4-4" stroke="#131922" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h3>Pack</h3>
+        <p class="sticky-note-cue">Click Pack</p>
+      </div>
+
+      <div class="sticky-flow-arrow" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+          <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="sticky-note sticky-note-lavender" role="listitem">
+        <div class="sticky-note-top">
+          <span class="sticky-note-num" aria-hidden="true">3</span>
+          <svg class="sticky-note-illustration" viewBox="0 0 48 48" width="44" height="44" fill="none" aria-hidden="true">
+            <rect x="8" y="10" width="20" height="24" rx="4" stroke="#131922" stroke-width="2.5"/>
+            <path d="M14 10V8a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3v2" stroke="#131922" stroke-width="2.4"/>
+            <path d="M22 22h16a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-8l-5 4v-4h-3a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3Z" fill="#e9d5ff" stroke="#131922" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M26 28h10M26 32h6" stroke="#131922" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h3>Paste</h3>
+        <p class="sticky-note-cue">Copy &rarr; BAR</p>
+      </div>
+    </div>
   </section>
 
   <div class="workspace-bar">
     <nav class="tabs" role="tablist" aria-label="Tweak tools">
       <button id="tab-defs" class="tab active" role="tab" aria-selected="true" aria-controls="panel-defs" tabindex="0" data-tab="defs">
-        <iconify-icon class="tab-icon" icon="lucide:code-xml" width="15" height="15" aria-hidden="true"></iconify-icon>
+        <svg class="tab-icon" viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+          <path d="M5.5 4.25L2 8l3.5 3.75M10.5 4.25L14 8l-3.5 3.75M9 2.75l-2 10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
         <span>tweakdefs</span> <span id="tab-defs-count" class="tab-count"></span>
       </button>
       <button id="tab-units" class="tab" role="tab" aria-selected="false" aria-controls="panel-units" tabindex="-1" data-tab="units">
-        <iconify-icon class="tab-icon" icon="lucide:layers" width="15" height="15" aria-hidden="true"></iconify-icon>
+        <svg class="tab-icon" viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+          <path d="M2.5 5.25L8 2.25l5.5 3L8 8.25l-5.5-3ZM2.5 8l5.5 3 5.5-3M2.5 10.75L8 13.75l5.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
         <span>tweakunits</span> <span id="tab-units-count" class="tab-count"></span>
       </button>
       <button id="tab-library" class="tab" role="tab" aria-selected="false" aria-controls="panel-library" tabindex="-1" data-tab="library">
-        <iconify-icon class="tab-icon" icon="lucide:folder" width="15" height="15" aria-hidden="true"></iconify-icon>
+        <svg class="tab-icon" viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+          <path d="M2 4.25A1.25 1.25 0 0 1 3.25 3h3l1.35 1.5h5.15A1.25 1.25 0 0 1 14 5.75v6A1.25 1.25 0 0 1 12.75 13h-9.5A1.25 1.25 0 0 1 2 11.75v-7.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+        </svg>
         <span>Library</span> <span id="tab-library-count" class="tab-count"></span>
       </button>
       <button id="tab-decode" class="tab" role="tab" aria-selected="false" aria-controls="panel-decode" tabindex="-1" data-tab="decode">
-        <iconify-icon class="tab-icon" icon="lucide:search" width="15" height="15" aria-hidden="true"></iconify-icon>
+        <svg class="tab-icon" viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.25" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M10.25 10.25L13.75 13.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
         <span>Decode</span>
       </button>
       <button id="tab-utilities" class="tab" role="tab" aria-selected="false" aria-controls="panel-utilities" tabindex="-1" data-tab="utilities">
-        <iconify-icon class="tab-icon" icon="lucide:sliders-horizontal" width="15" height="15" aria-hidden="true"></iconify-icon>
+        <svg class="tab-icon" viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+          <path d="M3 4.5h10M3 8h10M3 11.5h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          <circle cx="6" cy="4.5" r="1.4" fill="var(--surface)" stroke="currentColor" stroke-width="1.4"/>
+          <circle cx="10.5" cy="8" r="1.4" fill="var(--surface)" stroke="currentColor" stroke-width="1.4"/>
+          <circle cx="5.5" cy="11.5" r="1.4" fill="var(--surface)" stroke="currentColor" stroke-width="1.4"/>
+        </svg>
         <span>Utilities</span>
       </button>
     </nav>
@@ -146,11 +231,13 @@
           <rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
           <path d="M10.5 5.5V3.75A1.25 1.25 0 0 0 9.25 2.5H3.75A1.25 1.25 0 0 0 2.5 3.75v6.5a1.25 1.25 0 0 0 1.25 1.25H5.5" stroke="currentColor" stroke-width="1.5"/>
         </svg>
-        Copy all for BAR
+        <span>Copy all for BAR</span>
       </button>
       <button id="resetAll" type="button" class="btn-subtle" title="Copy 60 reset commands covering tweakunits 0-29 and tweakdefs 0-29">
-        <iconify-icon icon="lucide:rotate-ccw" width="14" height="14" aria-hidden="true"></iconify-icon>
-        Reset all (60)
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+          <path d="M3.25 7.5A4.75 4.75 0 1 1 4.6 11.1M2.5 4.5v3h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Reset 60</span>
       </button>
     </div>
   </div>
@@ -158,26 +245,26 @@
   <details id="modoptionsSection" class="modoptions-drawer">
     <summary class="modoptions-summary">
       <span class="howto-caret" aria-hidden="true"></span>
-      <span class="modoptions-summary-title">Game settings &amp; lobby commands</span>
-      <span class="modoptions-summary-hint">Optional BAR modoptions &amp; multiplayer setup included in <strong>Copy all for BAR</strong></span>
+      <span class="modoptions-summary-title">Game settings &amp; lobby</span>
+      <span class="modoptions-summary-hint">Optional BAR modoptions included in <strong>Copy all for BAR</strong></span>
       <span id="modoptionsSummary" class="section-pill" aria-live="polite">0 active</span>
     </summary>
     <div class="modoptions-body">
       <div class="modoptions-presets-bar">
         <div class="modoptions-presets-head">
-          <span class="modoptions-block-label">1-click presets</span>
+          <span class="modoptions-block-label">Presets</span>
           <div id="modoptionsPresets" class="modoptions-presets"></div>
-          <button id="modoptionsReset" type="button" class="btn-ghost danger-ghost">Reset settings</button>
+          <button id="modoptionsReset" type="button" class="btn-ghost danger-ghost">Reset</button>
         </div>
-        <p class="modoptions-note">For Raptors or Scavengers, add the Raptors/Scavengers AI in your BAR lobby.</p>
+        <p class="modoptions-note">For Raptors or Scavengers, add the matching AI in your BAR lobby.</p>
       </div>
 
       <div class="lobby-commands">
         <label class="switch-control lobby-toggle" for="lobbyEnabled">
           <input id="lobbyEnabled" type="checkbox">
           <span class="switch-track" aria-hidden="true"></span>
-          <span>Include multiplayer lobby commands</span>
-          <span class="lobby-toggle-hint">Multiplayer only — leave off for Singleplayer</span>
+          <span>Multiplayer lobby commands</span>
+          <span class="lobby-toggle-hint">Leave off for singleplayer</span>
         </label>
         <div id="lobbyFields" class="lobby-fields" hidden>
           <div class="lobby-fields-grid">
@@ -186,9 +273,9 @@
               <input id="lobbyRename" type="text" placeholder="e.g. Custom Raptors + Legion">
             </label>
             <label class="lobby-field" for="lobbyPreset">
-              <span>Lobby preset (<code>!preset</code>)</span>
+              <span>Preset (<code>!preset</code>)</span>
               <input id="lobbyPreset" type="text" placeholder="e.g. coop" title="Runs first so it won't overwrite your !bset settings">
-              <small>Runs first so it won't overwrite your <code>!bset</code> settings.</small>
+              <small>Runs first so it keeps your <code>!bset</code> settings.</small>
             </label>
             <label class="lobby-field" for="lobbyMap">
               <span>Map (<code>!map</code>)</span>
@@ -196,7 +283,7 @@
             </label>
           </div>
           <label class="lobby-field lobby-extra-field" for="lobbyExtra">
-            <span>Extra commands (one per line, e.g. <code>!addbot</code> or <code>!addbox</code>)</span>
+            <span>Extra commands (one per line, e.g. <code>!addbot</code>)</span>
             <textarea id="lobbyExtra" rows="2" placeholder="!addbot ..."></textarea>
           </label>
         </div>
@@ -204,9 +291,9 @@
 
       <div class="modoptions-controls">
         <div class="library-search-wrap">
-          <label class="library-search-label" for="modoptionsSearch">Search BAR game settings</label>
+          <label class="library-search-label sr-only" for="modoptionsSearch">Search BAR game settings</label>
           <div class="library-search">
-            <input id="modoptionsSearch" type="search" autocomplete="off" placeholder="Filter by setting name, key (e.g. legion, raptor, metal), or description...">
+            <input id="modoptionsSearch" type="search" autocomplete="off" placeholder="Search settings (e.g. legion, raptor, metal)...">
             <button id="modoptionsSearchClear" type="button" aria-label="Clear game settings search">Clear</button>
           </div>
         </div>
@@ -221,7 +308,7 @@
           <span>Show hidden</span>
         </label>
         <div class="toolbar modoptions-toolbar">
-          <button id="modoptionsCopyOnly" type="button" class="copy-primary">Copy settings only</button>
+          <button id="modoptionsCopyOnly" type="button" class="copy-primary">Copy settings</button>
           <button id="modoptionsPreviewToggle" type="button" class="btn-ghost" aria-expanded="false" aria-controls="modoptionsPreview">Show commands</button>
         </div>
       </div>
@@ -231,43 +318,78 @@
   </details>
 
   <section id="panel-defs" class="panel active" role="tabpanel" aria-labelledby="tab-defs" tabindex="0">
+    <div class="panel-guide-strip">
+      <div class="panel-guide-copy">
+        <span class="panel-guide-icon" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+            <path d="M5.5 4.25L2 8l3.5 3.75M10.5 4.25L14 8l-3.5 3.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span><strong>tweakdefs</strong> &middot; Lua rules (runs 2nd)</span>
+      </div>
+      <a class="panel-guide-link" href="guide-writing.html">Guide &rarr;</a>
+    </div>
+
     <div class="workflow-actions" aria-label="Tweakdefs actions">
       <div class="action-group" role="group" aria-labelledby="defs-edit-label">
         <h2 id="defs-edit-label" class="action-label sr-only">Edit</h2>
         <button id="defsAdd" type="button">
-          <iconify-icon icon="lucide:plus" width="14" height="14" aria-hidden="true"></iconify-icon>
-          Add snippet
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M8 3.25v9.5M3.25 8h9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <span>Add</span>
         </button>
       </div>
       <div class="action-group" role="group" aria-labelledby="defs-pack-label">
         <h2 id="defs-pack-label" class="action-label sr-only">Pack</h2>
         <button id="defsPack" type="button" class="primary" title="Auto-pack (Ctrl+Enter)">
-          <iconify-icon icon="lucide:package" width="14" height="14" aria-hidden="true"></iconify-icon>
-          Auto-pack
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M2.5 5L8 2l5.5 3v6L8 14l-5.5-3V5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M8 8v6M2.5 5L8 8l5.5-3" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+          </svg>
+          <span>Pack</span>
         </button>
       </div>
       <div class="action-group action-group-copy" role="group" aria-labelledby="defs-copy-label">
         <h2 id="defs-copy-label" class="action-label sr-only">Copy</h2>
         <button id="defsCopyAll" type="button" class="copy-primary">
-          <iconify-icon icon="lucide:copy" width="14" height="14" aria-hidden="true"></iconify-icon>
-          Copy all
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M10.5 5.5V3.75A1.25 1.25 0 0 0 9.25 2.5H3.75A1.25 1.25 0 0 0 2.5 3.75v6.5a1.25 1.25 0 0 0 1.25 1.25H5.5" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          <span>Copy all</span>
         </button>
-        <button id="defsCopyCombined" type="button">Copy combined</button>
+        <button id="defsCopyCombined" type="button" title="Copy tweakunits then tweakdefs">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M2.5 5.25L8 2.25l5.5 3L8 8.25l-5.5-3ZM2.5 9.25L8 12.25l5.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Copy both</span>
+        </button>
       </div>
       <div class="action-group action-group-manage" role="group" aria-labelledby="defs-manage-label">
         <h2 id="defs-manage-label" class="action-label sr-only">Manage</h2>
-        <button id="defsLibReload" type="button" class="btn-ghost">Reload library</button>
-        <button id="defsClear" type="button" class="danger-ghost">Clear</button>
+        <button id="defsLibReload" type="button" class="btn-ghost" title="Reload library">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M13 8a5 5 0 1 1-1.35-3.4M13 2.75v2.5h-2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Reload</span>
+        </button>
+        <button id="defsClear" type="button" class="danger-ghost">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.5 8h5l.5-8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Clear</span>
+        </button>
       </div>
     </div>
 
     <div class="section-header section-header-first">
-      <h2>Inputs</h2>
+      <h2>1 &middot; Inputs</h2>
     </div>
     <div id="defsInputs" class="inputs"></div>
 
     <div class="section-header">
-      <h2>Slots &mdash; <code>!bset tweakdefs0&ndash;29</code></h2>
+      <h2>2 &middot; <code>!bset</code> Commands</h2>
       <span id="defsSlotSummary" class="section-pill" aria-live="polite"></span>
     </div>
     <div id="defsPackNotice" class="pack-notice-host" aria-live="polite"></div>
@@ -275,43 +397,78 @@
   </section>
 
   <section id="panel-units" class="panel" role="tabpanel" aria-labelledby="tab-units" tabindex="0" hidden>
+    <div class="panel-guide-strip">
+      <div class="panel-guide-copy">
+        <span class="panel-guide-icon" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+            <path d="M2.5 5.25L8 2.25l5.5 3L8 8.25l-5.5-3ZM2.5 8l5.5 3 5.5-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span><strong>tweakunits</strong> &middot; Unit stats (runs 1st)</span>
+      </div>
+      <a class="panel-guide-link" href="guide-writing.html">Guide &rarr;</a>
+    </div>
+
     <div class="workflow-actions" aria-label="Tweakunits actions">
       <div class="action-group" role="group" aria-labelledby="units-edit-label">
         <h2 id="units-edit-label" class="action-label sr-only">Edit</h2>
         <button id="unitsAdd" type="button">
-          <iconify-icon icon="lucide:plus" width="14" height="14" aria-hidden="true"></iconify-icon>
-          Add snippet
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M8 3.25v9.5M3.25 8h9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <span>Add</span>
         </button>
       </div>
       <div class="action-group" role="group" aria-labelledby="units-pack-label">
         <h2 id="units-pack-label" class="action-label sr-only">Pack</h2>
         <button id="unitsPack" type="button" class="primary" title="Auto-pack (Ctrl+Enter)">
-          <iconify-icon icon="lucide:package" width="14" height="14" aria-hidden="true"></iconify-icon>
-          Auto-pack
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M2.5 5L8 2l5.5 3v6L8 14l-5.5-3V5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M8 8v6M2.5 5L8 8l5.5-3" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+          </svg>
+          <span>Pack</span>
         </button>
       </div>
       <div class="action-group action-group-copy" role="group" aria-labelledby="units-copy-label">
         <h2 id="units-copy-label" class="action-label sr-only">Copy</h2>
         <button id="unitsCopyAll" type="button" class="copy-primary">
-          <iconify-icon icon="lucide:copy" width="14" height="14" aria-hidden="true"></iconify-icon>
-          Copy all
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M10.5 5.5V3.75A1.25 1.25 0 0 0 9.25 2.5H3.75A1.25 1.25 0 0 0 2.5 3.75v6.5a1.25 1.25 0 0 0 1.25 1.25H5.5" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          <span>Copy all</span>
         </button>
-        <button id="unitsCopyCombined" type="button">Copy combined</button>
+        <button id="unitsCopyCombined" type="button" title="Copy tweakunits then tweakdefs">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M2.5 5.25L8 2.25l5.5 3L8 8.25l-5.5-3ZM2.5 9.25L8 12.25l5.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Copy both</span>
+        </button>
       </div>
       <div class="action-group action-group-manage" role="group" aria-labelledby="units-manage-label">
         <h2 id="units-manage-label" class="action-label sr-only">Manage</h2>
-        <button id="unitsLibReload" type="button" class="btn-ghost">Reload library</button>
-        <button id="unitsClear" type="button" class="danger-ghost">Clear</button>
+        <button id="unitsLibReload" type="button" class="btn-ghost" title="Reload library">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M13 8a5 5 0 1 1-1.35-3.4M13 2.75v2.5h-2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Reload</span>
+        </button>
+        <button id="unitsClear" type="button" class="danger-ghost">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.5 8h5l.5-8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Clear</span>
+        </button>
       </div>
     </div>
 
     <div class="section-header section-header-first">
-      <h2>Inputs</h2>
+      <h2>1 &middot; Inputs</h2>
     </div>
     <div id="unitsInputs" class="inputs"></div>
 
     <div class="section-header">
-      <h2>Slots &mdash; <code>!bset tweakunits0&ndash;29</code></h2>
+      <h2>2 &middot; <code>!bset</code> Commands</h2>
       <span id="unitsSlotSummary" class="section-pill" aria-live="polite"></span>
     </div>
     <div id="unitsPackNotice" class="pack-notice-host" aria-live="polite"></div>
@@ -319,16 +476,25 @@
   </section>
 
   <section id="panel-library" class="panel" role="tabpanel" aria-labelledby="tab-library" tabindex="0" hidden>
-    <div class="panel-intro">
-      <h2>Tweak library</h2>
-      <div id="libStatus" class="status-banner" role="status" aria-live="polite" aria-atomic="true">Loading tweak library&hellip;</div>
+    <div class="panel-guide-strip">
+      <div class="panel-guide-copy">
+        <span class="panel-guide-icon" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+            <path d="M2 4.25A1.25 1.25 0 0 1 3.25 3h3l1.35 1.5h5.15A1.25 1.25 0 0 1 14 5.75v6A1.25 1.25 0 0 1 12.75 13h-9.5A1.25 1.25 0 0 1 2 11.75v-7.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span><strong>Library</strong> &middot; Toggle ready tweaks</span>
+      </div>
+      <a class="panel-guide-link" href="guide-library.html">Guide &rarr;</a>
     </div>
+
+    <div id="libStatus" class="status-banner" role="status" aria-live="polite" aria-atomic="true">Loading&hellip;</div>
 
     <div class="library-controls">
       <div class="library-search-wrap">
-        <label class="library-search-label" for="libSearch">Search library filenames</label>
+        <label class="library-search-label sr-only" for="libSearch">Search library tweaks</label>
         <div class="library-search">
-          <input id="libSearch" type="search" autocomplete="off" placeholder="Filter by folder or filename (e.g. raptor, economy, boss)..." aria-describedby="libSearchHint">
+          <input id="libSearch" type="search" autocomplete="off" placeholder="Search tweaks..." aria-describedby="libSearchHint">
           <button id="libSearchClear" type="button" aria-label="Clear library search">Clear</button>
         </div>
         <p id="libSearchHint" class="sr-only">Type to filter library files by name or folder path.</p>
@@ -336,25 +502,38 @@
       <label class="library-filter-toggle switch-control" for="libEnabledOnly" title="Show only enabled files">
         <input id="libEnabledOnly" type="checkbox" aria-label="Show only enabled files">
         <span class="switch-track" aria-hidden="true"></span>
-        <span>Enabled only</span>
+        <span>ON only</span>
       </label>
       <div class="toolbar library-toolbar" role="toolbar" aria-label="Library bulk actions">
-        <button id="libReload" type="button" title="Reload library from server">Reload library</button>
-        <button id="libEnableAll" type="button">Enable all</button>
+        <button id="libReload" type="button" title="Reload library from server">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M13 8a5 5 0 1 1-1.35-3.4M13 2.75v2.5h-2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Reload</span>
+        </button>
+        <button id="libEnableAll" type="button" class="btn-blue">Enable all</button>
         <button id="libDisableAll" type="button">Disable all</button>
       </div>
     </div>
 
+    <div class="library-chips" aria-label="Quick filters">
+      <button type="button" class="lib-chip" data-query="raptor">Raptor</button>
+      <button type="button" class="lib-chip" data-query="scav">Scavengers</button>
+      <button type="button" class="lib-chip" data-query="economy">Economy</button>
+      <button type="button" class="lib-chip" data-query="boss">Bosses</button>
+      <button type="button" class="lib-chip" data-query="defenses">Defenses</button>
+    </div>
+
     <div class="library-section">
       <div class="section-header">
-        <h2>tweakdefs &mdash; <code>tweaks/defs/*.lua</code></h2>
+        <h2><code>tweaks/defs/*.lua</code></h2>
       </div>
       <div id="libDefs" class="slots"></div>
     </div>
 
     <div class="library-section">
       <div class="section-header">
-        <h2>tweakunits &mdash; <code>tweaks/units/*.lua</code></h2>
+        <h2><code>tweaks/units/*.lua</code></h2>
       </div>
       <div id="libUnits" class="slots"></div>
     </div>
@@ -363,16 +542,21 @@
   <section id="panel-decode" class="panel" role="tabpanel" aria-labelledby="tab-decode" tabindex="0" hidden>
     <div class="panel-surface decode-surface">
       <div class="panel-intro">
-        <h2>Decode an existing command</h2>
-        <p class="panel-lead">Paste a <code>!bset tweakdefsN &hellip;</code> or <code>!bset tweakunitsN &hellip;</code> command to inspect its Lua payload.</p>
+        <h2>Decode</h2>
       </div>
-      <label class="utility-label" for="decodeInput">Command to decode</label>
-      <textarea id="decodeInput" rows="5" placeholder="!bset tweakdefs Zm9yIG5hbWUsIHVkIGluIHBhaXJzKFVuaXREZWZzKSBkb..."></textarea>
+      <label class="utility-label" for="decodeInput"><code>!bset</code> command</label>
+      <textarea id="decodeInput" rows="5" placeholder="!bset tweakdefs ..."></textarea>
       <div class="toolbar decode-toolbar">
-        <button id="decodeBtn" type="button" class="primary">Decode command</button>
+        <button id="decodeBtn" type="button" class="primary">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.25" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M10.25 10.25L13.75 13.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span>Decode</span>
+        </button>
       </div>
       <div class="decode-output-wrap">
-        <span class="utility-label">Decoded Lua payload</span>
+        <span class="utility-label">Lua output</span>
         <pre id="decodeOutput" class="mono output">(nothing decoded yet)</pre>
       </div>
     </div>
@@ -381,18 +565,16 @@
   <section id="panel-utilities" class="panel" role="tabpanel" aria-labelledby="tab-utilities" tabindex="0" hidden>
     <div class="panel-surface utility-card">
       <div class="panel-intro">
-        <h2>Text utilities</h2>
-        <p class="panel-lead">Encode or decode Base64, or format Lua. All operations run locally in your browser.</p>
+        <h2>Utilities</h2>
       </div>
 
-      <label class="utility-label" for="utilityInput">Input text (Lua or Base64)</label>
-      <textarea id="utilityInput" class="utility-input" rows="10" placeholder="Paste Lua source to format or Base64 text to decode..."></textarea>
+      <label class="utility-label" for="utilityInput">Input</label>
+      <textarea id="utilityInput" class="utility-input" rows="10" placeholder="Lua or Base64..."></textarea>
 
       <div class="utility-groups-grid">
         <section class="utility-group" aria-labelledby="utility-base64-heading">
           <div class="utility-group-heading">
             <h3 id="utility-base64-heading">Base64</h3>
-            <p>Encode UTF-8 text or decode a Base64 payload.</p>
           </div>
           <div class="utility-toolbar">
             <button id="utilityEncode" type="button" class="primary">Encode</button>
@@ -400,15 +582,13 @@
           </div>
           <label class="utility-option" for="utilityUrlSafe">
             <input id="utilityUrlSafe" type="checkbox">
-            <span>URL-safe alphabet (encode only)</span>
+            <span>URL-safe (-_)</span>
           </label>
-          <p class="utility-help">URL-safe encoding uses &ldquo;-&rdquo; and &ldquo;_&rdquo; without padding. It does not change decoding behavior.</p>
         </section>
 
         <section class="utility-group" aria-labelledby="utility-lua-heading">
           <div class="utility-group-heading">
             <h3 id="utility-lua-heading">Lua</h3>
-            <p>Minify Lua for compact output or prettify it for editing.</p>
           </div>
           <div class="utility-toolbar">
             <button id="utilityMinify" type="button">Minify</button>
@@ -419,20 +599,35 @@
       </div>
 
       <div class="utility-output-heading">
-        <label class="utility-label" for="utilityOutput">Output (read-only)</label>
-        <button id="utilityUseOutput" type="button">Use output as input</button>
+        <label class="utility-label" for="utilityOutput">Output</label>
+        <button id="utilityUseOutput" type="button">Reuse as input</button>
       </div>
-      <textarea id="utilityOutput" class="utility-input" rows="10" readonly aria-describedby="utility-output-help" placeholder="Output appears here after you choose an operation..."></textarea>
+      <textarea id="utilityOutput" class="utility-input" rows="10" readonly aria-describedby="utility-output-help" placeholder="Result..."></textarea>
       <div class="utility-output-actions">
-        <p id="utility-output-help" class="utility-help">Output is read-only. You can copy it or send it back to the input.</p>
-        <button id="utilityCopy" type="button" class="copy-primary" disabled>Copy output</button>
+        <p id="utility-output-help" class="utility-help">Read-only output</p>
+        <button id="utilityCopy" type="button" class="copy-primary" disabled>
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M10.5 5.5V3.75A1.25 1.25 0 0 0 9.25 2.5H3.75A1.25 1.25 0 0 0 2.5 3.75v6.5a1.25 1.25 0 0 0 1.25 1.25H5.5" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          <span>Copy</span>
+        </button>
       </div>
       <p id="utilityStatus" class="utility-status" role="status" aria-live="polite" aria-atomic="true"></p>
     </div>
   </section>
 
   <footer>
-    <p class="footer-note">Runs locally in your browser. Order: <code>tweakunits</code> first, then <code>tweakdefs</code> (slots 0&ndash;29).</p>
+    <div class="footer-brand">
+      <img class="footer-bar-logo" src="bar-logo.svg" alt="BAR" width="44" height="19">
+      <p class="footer-note"><code>tweakunits</code> &rarr; <code>tweakdefs</code> (0&ndash;29)</p>
+    </div>
+    <div class="footer-links">
+      <a href="guide.html">Start</a>
+      <a href="guide-library.html">Library</a>
+      <a href="guide-writing.html">Lua</a>
+      <a href="guide-troubleshooting.html">FAQ</a>
+    </div>
   </footer>
 </main>
 

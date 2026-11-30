@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T22:56:00Z",
+  "title": "Design System: BAR Tweak Packer",
+  "extensions": {
+    "colorMeta": {
+      "ink-navy": {
+        "role": "primary",
+        "displayName": "Fastwork Ink Navy",
+        "canonical": "#131922",
+        "tonalRamp": ["#0a0d12", "#131922", "#1f2733", "#2b313b", "#525252", "#a3a3a3", "#ebebeb", "#ffffff"]
+      },
+      "brand-blue": {
+        "role": "secondary",
+        "displayName": "Fastwork Signal Blue",
+        "canonical": "#0074e2",
+        "tonalRamp": ["#003d7a", "#005bb5", "#0074e2", "#3b82f6", "#6d9cfe", "#bfdbfe", "#eef6ff", "#f8fbff"]
+      },
+      "emerald-ready": {
+        "role": "tertiary",
+        "displayName": "Emerald Copy Green",
+        "canonical": "#007004",
+        "tonalRamp": ["#003802", "#004d03", "#005803", "#007004", "#16a34a", "#86efac", "#bbf7d0", "#ecfdf3"]
+      },
+      "surface-white": {
+        "role": "neutral",
+        "displayName": "Editorial Pure White",
+        "canonical": "#ffffff",
+        "tonalRamp": ["#171717", "#2b313b", "#525252", "#666666", "#d4d4d4", "#ebebeb", "#fafafa", "#ffffff"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Centered white-space editorial hero headline." },
+      "headline": { "displayName": "Headline", "purpose": "Dark band titles and workspace section headings." },
+      "title": { "displayName": "Title", "purpose": "Sticky-note titles and card headers." },
+      "body": { "displayName": "Body", "purpose": "Clean UI copy and 68ch guide prose." },
+      "label": { "displayName": "Mono / Code", "purpose": "Lua snippets, !bset commands, and character counters." }
+    },
+    "shadows": [
+      { "name": "low", "value": "0 2px 4px rgba(0, 0, 0, 0.04), 0 4px 10px rgba(0, 0, 0, 0.06)", "purpose": "Floating pill navbar and resting cards." },
+      { "name": "med", "value": "0 4px 8px rgba(0, 0, 0, 0.06), 0 10px 24px rgba(0, 0, 0, 0.10)", "purpose": "Ink-navy band and hovered cards." }
+    ],
+    "motion": [
+      { "name": "ui-ease", "value": "0.15s ease", "purpose": "Pill transitions, sticky-note lift, and switch animation." }
+    ],
+    "breakpoints": [
+      { "name": "tablet", "value": "960px" },
+      { "name": "mobile", "value": "720px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Pill CTA",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Fastwork-style solid ink-navy pill button.",
+      "html": "<button class=\"ds-btn-primary\">Pick ready-made tweaks</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 26px; border-radius: 999px; border: 0; background: #131922; color: #ffffff; font-family: -apple-system, sans-serif; font-size: 15.5px; font-weight: 500; cursor: pointer; transition: background-color 0.15s ease, transform 0.14s ease; } .ds-btn-primary:hover { background: #2b313b; transform: translateY(-1px); }"
+    },
+    {
+      "name": "Copy Pill Button",
+      "kind": "button",
+      "refersTo": "button-copy",
+      "description": "Emerald pill button for copying packed !bset commands.",
+      "html": "<button class=\"ds-btn-copy\">Copy all</button>",
+      "css": ".ds-btn-copy { display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 7px 15px; border-radius: 999px; border: 1px solid #007004; background: #007004; color: #ffffff; font-family: -apple-system, sans-serif; font-size: 13.5px; font-weight: 600; cursor: pointer; } .ds-btn-copy:hover { background: #005803; border-color: #005803; }"
+    },
+    {
+      "name": "Floating Frosted Pill Nav",
+      "kind": "nav",
+      "refersTo": "button-nav",
+      "description": "Centered translucent pill navigation bar.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-link ds-active\" href=\"#\">Packer</a><a class=\"ds-nav-link\" href=\"#\">Getting Started</a></nav>",
+      "css": ".ds-nav { display: inline-flex; gap: 4px; padding: 6px; border-radius: 999px; background: rgba(255,255,255,0.84); border: 1px solid #ebebeb; font-family: -apple-system, sans-serif; } .ds-nav-link { padding: 7px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 500; color: #525252; text-decoration: none; } .ds-nav-link.ds-active { background: #131922; color: #ffffff; font-weight: 600; }"
+    },
+    {
+      "name": "Tactile Pastel Sticky Note",
+      "kind": "custom",
+      "description": "Slightly tilted pastel step card on the #131922 dark band.",
+      "html": "<div class=\"ds-note\"><span>1</span><strong>Pick your tweaks</strong><p>Flip switches ON in Library.</p></div>",
+      "css": ".ds-note { background: #bbf7d0; border: 1px solid #86efac; border-radius: 16px; padding: 20px; color: #131922; font-family: -apple-system, sans-serif; transform: rotate(-1.2deg); box-shadow: 0 8px 20px rgba(0,0,0,0.22); } .ds-note span { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: #131922; color: #fff; font-weight: 700; font-size: 13px; margin-bottom: 8px; } .ds-note strong { display: block; font-size: 17px; margin-bottom: 4px; } .ds-note p { margin: 0; font-size: 14px; color: #1f2937; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Editorial Minimalism & Tactile Sticky Notes",
+    "overview": "BAR Tweak Packer mirrors https://fastwork.com/'s contemporary editorial minimalism: crisp pure-white open space paired with rounded deep ink-navy (#131922) architectural bands, a floating frosted-glass pill navigation bar, high-contrast charcoal display type, pill buttons, and tactile pastel sticky notes.",
+    "keyCharacteristics": [
+      "Pure #ffffff canvas alternating with #131922 (32px radius) ink-navy bands.",
+      "Floating frosted-glass pill top navigation.",
+      "Solid #131922 pill primary CTAs and #d4d4d4 outlined secondary pills.",
+      "Soft multi-layered shadows and 1px solid #ebebeb hairline cards."
+    ],
+    "rules": [
+      { "name": "The Monochrome Anchor Rule", "body": "Primary actions and active tabs use #131922 ink-navy pills rather than saturated blue/orange blocks, reserving #007004 strictly for Copy/Ready states and pastels strictly for the 3-step sticky notes.", "section": "colors" }
+    ],
+    "dos": [
+      "Do preserve all app.js DOM IDs, ARIA tablist roles, and tabular-nums slot statistics.",
+      "Do keep pure #ffffff breathing room around the hero and workspace, reserving #131922 for the 3-step sticky-note band, primary pills, and footer.",
+      "Do keep >= 4.5:1 text contrast across all pastel sticky notes, pills, and buttons."
+    ],
+    "donts": [
+      "Don't reintroduce heavy royal-blue hero gradients or one-sided accent borders.",
+      "Don't place kickers/eyebrows above headings or emoji characters in UI chrome."
+    ]
+  }
+}

@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { SITE_FILES } = require("../server");
 const { buildPages } = require("../scripts/build-pages");
 
 test("Pages builder packages static assets and a deterministically ordered library", (t) => {
@@ -14,7 +15,7 @@ test("Pages builder packages static assets and a deterministically ordered libra
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(output, { recursive: true, force: true });
   });
-  for (const file of ["index.html", "styles.css", "app-pure.js", "app-library.js", "modoptions-catalog.js", "app.js"])
+  for (const file of SITE_FILES)
     fs.writeFileSync(path.join(root, file), file);
   fs.writeFileSync(path.join(root, ".env"), "private value");
   const tweaks = path.join(root, "tweaks");
@@ -34,6 +35,6 @@ test("Pages builder packages static assets and a deterministically ordered libra
   assert.equal(library.defs[1].enabled, false);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(output, "library.json"), "utf8")), library);
   assert.equal(fs.readFileSync(path.join(output, "index.html"), "utf8"), "index.html");
-  assert.deepEqual(fs.readdirSync(output).sort(), ["app-library.js", "app-pure.js", "app.js", "index.html", "library.json", "modoptions-catalog.js", "styles.css"]);
+  assert.deepEqual(fs.readdirSync(output).sort(), SITE_FILES.concat(["library.json"]).sort());
   assert.equal(fs.existsSync(path.join(output, ".env")), false);
 });

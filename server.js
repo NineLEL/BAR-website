@@ -15,7 +15,19 @@ const fs = require("fs");
 const path = require("path");
 
 const KINDS = ["defs", "units"];
-const SITE_FILES = ["index.html", "styles.css", "app-pure.js", "app-library.js", "modoptions-catalog.js", "app.js"];
+const SITE_FILES = [
+  "index.html",
+  "guide.html",
+  "guide-library.html",
+  "guide-writing.html",
+  "guide-troubleshooting.html",
+  "bar-logo.svg",
+  "styles.css",
+  "app-pure.js",
+  "app-library.js",
+  "modoptions-catalog.js",
+  "app.js"
+];
 
 function scanLuaFiles(dir, prefix, options) {
   let entries;
@@ -164,7 +176,8 @@ const MIME = {
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
-  ".png": "image/png"
+  ".png": "image/png",
+  ".svg": "image/svg+xml"
 };
 const STATIC_FILES = new Set(SITE_FILES.concat(["library.json"]));
 function serveStatic(root, res, urlPath) {
