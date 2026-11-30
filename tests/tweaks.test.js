@@ -209,4 +209,16 @@ describe("Lua runtime checks", { skip: skipLua }, () => {
     fs.writeFileSync(minPath, pure.luaMinify(fs.readFileSync(srcPath, "utf8")));
     assert.match(runLua("tests/evo-eco.lua", minPath), /evo eco runtime checks passed/);
   });
+
+  it("manual T5-T8 ladder executes cleanly standalone and with upper-tier pack (raw and minified)", (t) => {
+    const srcPath = path.join(DEFS_DIR, "economy", "economy-t5-t8-manual-ladder.lua");
+    assert.match(runLua("tests/economy-t5-t8-manual-ladder.lua", srcPath), /manual T5-T8 ladder runtime checks passed/);
+
+    const os = require("node:os");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bar-t5-t8-ladder-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const minPath = path.join(dir, "min.lua");
+    fs.writeFileSync(minPath, pure.luaMinify(fs.readFileSync(srcPath, "utf8")));
+    assert.match(runLua("tests/economy-t5-t8-manual-ladder.lua", minPath), /manual T5-T8 ladder runtime checks passed/);
+  });
 });

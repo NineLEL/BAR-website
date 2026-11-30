@@ -1,5 +1,6 @@
 {
   "defs/economy/economy-t3-t4-upper-tier-pack.lua": true,
+  "defs/economy/economy-t5-t8-manual-ladder.lua": false,
   "defs/economy/evo-eco.lua": false,
   "defs/player/defenses/player-defense-epic-walls.lua": false,
   "defs/player/defenses/player-defense-shields.lua": false,
