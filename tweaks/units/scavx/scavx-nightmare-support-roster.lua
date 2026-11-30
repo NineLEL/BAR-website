@@ -41,7 +41,8 @@
       scavsquadrarity = "basic", scavsquadunitsamount = 26, scavsquadweight = 175,
     },
     mass = 35000,
-    sightdistance = 3600,
+    sightdistance = 1200,
+    radardistance = 2600,
     stealth = true,
     weapondefs = {
       shocker_low = { weaponvelocity = 1050 },

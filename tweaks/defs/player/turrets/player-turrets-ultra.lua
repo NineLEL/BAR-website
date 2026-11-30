@@ -117,6 +117,7 @@ do
 		local w = C(sDef)
 		w.stockpile, w.stockpiletime, w.commandfire, w.metalpershot, w.interceptor, w.coverage, w.impactonly, w.model, w.customparams =
 			false, nil, false, 0, 0, nil, nil, "", {}
+		w.castshadow, w.craterboost, w.cratermult, w.craterareaofeffect = false, 0, 0, 0
 		for k, v in pairs(ov or {}) do
 			w[k] = C(v)
 		end
@@ -143,11 +144,7 @@ do
 	local G, LH, PH, HR = "custom:genericshellexplosion-", "custom:laserhit-", "custom:plasmahit-huge", "custom:heatray-"
 
 	local function MV(w, heavy, ceg, exp)
-		w.cegtag, w.smoketrail, w.smoketrailcastshadow = ceg, true, false
-		w.smokeperiod, w.smoketime, w.smokesize, w.smokecolor =
-			heavy and 2 or 1, heavy and 12 or 24, heavy and 3.8 or 7.0, 1
-		w.texture1, w.texture2 = "null", "smoketrailaa"
-		w.explosiongenerator = exp
+		w.cegtag, w.smoketrail, w.castshadow, w.explosiongenerator = ceg, false, false, exp
 	end
 
 	local C_CAN, C_MSL, C_BLAS, T_V, T_S, T_SV =
@@ -173,16 +170,16 @@ do
 					canattackground = false,
 					range = 1650,
 					reloadtime = 2,
-					burst = 8,
-					burstrate = 0.07,
+					burst = 4,
+					burstrate = 0.14,
 					sprayangle = 1400,
 					accuracy = 350,
 					areaofeffect = 280,
 					burnblow = true,
 					weaponvelocity = 4200,
-					energypershot = 1200,
+					energypershot = 2400,
 					onlytargetcategory = T_V,
-					damage = D(100, 1050, 300),
+					damage = D(200, 2100, 600),
 					size = 6,
 					rgbcolor = "1 0.8 0.35",
 					cegtag = "flaktrailaamg",
@@ -251,7 +248,7 @@ do
 					paralyzer = true,
 					paralyzetime = 4,
 					size = 8,
-					stages = 16,
+					stages = 8,
 					rgbcolor = "0.3 0.75 1",
 					damage = D(200, 12000, nil, 200),
 					cegtag = "lightning_stormbolt_small",
@@ -310,11 +307,11 @@ do
 					weaponvelocity = 2800,
 					impulsefactor = 5,
 					impulseboost = 4,
-					craterboost = 4,
-					cratermult = 3,
+					craterboost = 1,
+					cratermult = 1,
 					camerashake = 160,
 					size = 16.0,
-					stages = 24,
+					stages = 12,
 					intensity = 2.4,
 					rgbcolor = "1 0.65 0.2",
 					damage = D(48000, nil, 42000, 9000),
@@ -347,7 +344,7 @@ do
 					paralyzetime = 12,
 					camerashake = 140,
 					size = 15.0,
-					stages = 24,
+					stages = 12,
 					intensity = 2.5,
 					rgbcolor = "0.35 0.65 1",
 					damage = D(95000, nil, nil, 16000),
@@ -376,7 +373,7 @@ do
 					startvelocity = 600,
 					weaponvelocity = 3800,
 					weaponacceleration = 2400,
-					flighttime = 14.0,
+					flighttime = 8.0,
 					avoidfriendly = true,
 					avoidfeature = true,
 					avoidground = true,
@@ -406,21 +403,21 @@ do
 					weapontype = C_CAN,
 					range = 3400,
 					reloadtime = 3,
-					burst = 6,
-					burstrate = 0.05,
-					projectiles = 4,
+					burst = 3,
+					burstrate = 0.1,
+					projectiles = 2,
 					sprayangle = 650,
 					accuracy = 90,
 					areaofeffect = 280,
 					weaponvelocity = 3600,
-					energypershot = 7000,
+					energypershot = 28000,
 					size = 9.0,
-					stages = 18,
+					stages = 10,
 					intensity = 2.0,
 					rgbcolor = "0.1 0.9 1",
-					damage = D(1100, nil, 12000, 400),
+					damage = D(4400, nil, 48000, 1600),
 					cegtag = "gausscannonprojectile",
-					explosiongenerator = PH,
+					explosiongenerator = "custom:plasmahit-medium",
 					soundhit = "xplomed2",
 					soundstart = S_CAN1,
 					onlytargetcategory = T_S,
@@ -542,12 +539,12 @@ do
 					edgeeffectiveness = 0.6,
 					camerashake = 45,
 					energypershot = 13000,
-					craterboost = 3.0,
-					cratermult = 2.0,
+					craterboost = 0.8,
+					cratermult = 0.6,
 					impulsefactor = 6.0,
 					impulseboost = 4.0,
 					size = 9.5,
-					stages = 22,
+					stages = 12,
 					intensity = 2.2,
 					rgbcolor = "0.25 0.85 1",
 					damage = D(23500, nil, 25000, 5200),

@@ -217,7 +217,10 @@ do
 			weapondefs = {
 				aa_missiles = { damage = { default = 2000, vtol = 2000 }, range = 1540 },
 				corlevlr_weapon = {
-					cegtag = "blood_explode_xl",
+					castshadow = false,
+					cegtag = "blob_trail_red",
+					craterboost = 0,
+					cratermult = 0,
 					damage = { default = 25000 },
 					range = 2500,
 					reloadtime = 2.5,

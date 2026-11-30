@@ -24,7 +24,9 @@ do
             u.autoheal = math.max(tonumber(u.autoheal) or 0, math.min(2500, u.health * 0.001))
           end
           if type(u.speed) == "number" and u.speed > 0 then u.speed = u.speed * 1.1 end
-          if type(u.sightdistance) == "number" then u.sightdistance = u.sightdistance * 1.15 end
+          if type(u.sightdistance) == "number" and u.sightdistance < 1400 then
+            u.sightdistance = math.min(1400, u.sightdistance * 1.15)
+          end
           local weaponsSeen = {}
           for _, w in pairs(u.weapondefs or {}) do
             if type(w) == "table" and not weaponsSeen[w] then
@@ -33,7 +35,8 @@ do
                 if type(damage) == "number" then w.damage[armor] = damage * 1.6 end
               end
               if type(w.reloadtime) == "number" and w.reloadtime > 0 then
-                w.reloadtime = w.reloadtime * 0.8
+                local volley = math.max(0, ((tonumber(w.burst) or 1) - 1) * (tonumber(w.burstrate) or 0))
+                w.reloadtime = math.max(w.reloadtime * 0.8, volley + 0.05, tonumber(w.beamtime) or 0)
               end
               local shield = w.shield
               if type(shield) == "table" then

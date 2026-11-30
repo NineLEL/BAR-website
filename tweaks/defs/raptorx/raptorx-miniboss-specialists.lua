@@ -21,6 +21,7 @@ do
     weapon.damage = { default = damage, shields = damage * 2 }
     weapon.energypershot, weapon.metalpershot = 0, 0
     weapon.avoidfriendly, weapon.collidefriendly, weapon.noselfdamage = true, false, true
+    weapon.castshadow, weapon.craterboost, weapon.cratermult = false, 0, 0
   end
   local function area(weapon, kind, duration, damage, radius)
     weapon.customparams = weapon.customparams or {}
@@ -52,7 +53,7 @@ do
       unit.health, unit.maxdamage, unit.speed = spec[6], spec[6], spec[7]
       unit.builder, unit.buildoptions, unit.maxthisunit = false, {}, nil
       unit.canrepair, unit.canreclaim, unit.workertime = false, false, 0
-      unit.autoheal, unit.idleautoheal, unit.sightdistance = 5, 0, 1800
+      unit.autoheal, unit.idleautoheal, unit.sightdistance = 5, 0, 1200
       local cp = unit.customparams or {}
       unit.customparams = cp
       cp.raptorx_miniboss, cp.israptor = 1, true
@@ -80,6 +81,7 @@ do
         tune(weapons.yellow_missile, "Ironhide Air Spores", 900, 6.5, 1, 0, 1, 128)
         weapons.yellow_missile.damage.vtol = 420
       elseif spec[1] == "raptor_matriarch_acid" then
+        unit.sightdistance = 1400
         tune(weapons.melee, "Miremaw Claws", 400, 2.2, 1, 0, 450, 60)
         tune(weapons.acidgoo, "Plague Pool Bombardment", 1800, 18, 5, 0.3, 95, 160)
         weapons.acidgoo.weaponvelocity, weapons.acidgoo.sprayangle = 750, 900
@@ -98,9 +100,9 @@ do
         unit.explodeas, unit.selfdestructas = "raptor_empdeath_big", "raptor_empdeath_big"
       elseif spec[1] == "raptor_matriarch_fire" then
         tune(weapons.flamethrowerspike, "Cindermaw Flame Jets", 350, 3.5, 8, 0.1, 32, 64)
-        tune(weapons.flamethrowermain, "Scorched Earth Breath", 700, 10, 10, 0.12, 56, 100)
+        tune(weapons.flamethrowermain, "Scorched Earth Breath", 700, 10, 4, 0.25, 140, 100)
         weapons.flamethrowermain.weaponvelocity = 500
-        area(weapons.flamethrowermain, "fire", 7, 70, 100)
+        area(weapons.flamethrowermain, "fire", 7, 175, 100)
         cp.areadamageresistance = "LuaAreaDamage__RAPTORFIRE_"
         for _, slot in ipairs(unit.weapons) do slot.onlytargetcategory = "NOTAIR" end
       else

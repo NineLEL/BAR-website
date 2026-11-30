@@ -11,6 +11,7 @@ do
   local langs = { "en", "de", "fr", "es", "it", "ru", "zh", "cs", "hr", "lt" }
   local function wdef(t)
     t.avoidfeature, t.avoidfriendly, t.collidefriendly, t.noselfdamage = false, false, false, true
+    t.castshadow, t.craterboost, t.cratermult = false, 0, 0
     if t.turret == nil then t.turret = true end
     return t
   end
@@ -92,7 +93,7 @@ do
         arclance = wdef({
           name = "Lethal Chain Lightning", weapontype = "LightningCannon",
           range = 440, reloadtime = 3.4, weaponvelocity = 450, duration = 1.2, beamttl = 1,
-          burst = 8, burstrate = 0.03333, areaofeffect = 16, impactonly = 1,
+          burst = 3, burstrate = 0.09, areaofeffect = 16, impactonly = 1,
           intensity = 26, thickness = 1.8, rgbcolor = "0.45 0.7 1.0",
           explosiongenerator = "custom:genericshellexplosion-medium-lightning2",
           soundstart = "electric2", soundhit = "lashit", soundtrigger = true,
@@ -100,7 +101,7 @@ do
             spark_ceg = "genericshellexplosion-splash-large-lightning",
             spark_forkdamage = "0.55", spark_maxunits = "5", spark_range = "145",
           },
-          damage = { default = 55, shields = 125 },
+          damage = { default = 147, shields = 333 },
         }),
         aa_emp = wdef({
           name = "Static Spore Pod", weapontype = "MissileLauncher",
@@ -192,7 +193,7 @@ do
         skyarc = wdef({
           name = "Tempest Arc Cannon", weapontype = "LightningCannon",
           range = 460, reloadtime = 3.6, weaponvelocity = 450, duration = 1, beamttl = 1,
-          burst = 10, burstrate = 0.03333, areaofeffect = 48, paralyzer = true, paralyzetime = 5,
+          burst = 4, burstrate = 0.08, areaofeffect = 48, paralyzer = true, paralyzetime = 5,
           intensity = 22, thickness = 1.6, rgbcolor = "0.35 0.85 1.0",
           explosiongenerator = "custom:genericshellexplosion-medium-lightning2",
           soundstart = "alien_electric_xl", soundtrigger = true,
@@ -200,7 +201,7 @@ do
             spark_ceg = "genericshellexplosion-splash-lightning",
             spark_forkdamage = "0.50", spark_maxunits = "3", spark_range = "100",
           },
-          damage = { default = 850, shields = 2100 },
+          damage = { default = 2125, shields = 5250 },
         }),
       }
       u.weapons = { { def = "SKYARC", maindir = "0 0 1", maxangledif = 140, onlytargetcategory = "NOTAIR" } }
@@ -228,12 +229,12 @@ do
         }),
         thermite_maw = wdef({
           name = "Thermite Maw", weapontype = "Flame",
-          range = 360, reloadtime = 2.2, weaponvelocity = 285, burst = 10, burstrate = 0.03333,
+          range = 360, reloadtime = 2.2, weaponvelocity = 285, burst = 4, burstrate = 0.08,
           areaofeffect = 72, sizegrowth = 1.6, sprayangle = 120,
           cegtag = "burnflamethermite", explosiongenerator = "custom:burnthermite",
           soundstart = "cflamhvy1", soundhitwet = "sizzle",
-          customparams = areaHit("fire", 5, 45, 75),
-          damage = { default = 48 },
+          customparams = areaHit("fire", 4, 112, 75),
+          damage = { default = 120 },
         }),
         aa_spores = wdef({
           name = "Spore Interceptor", weapontype = "MissileLauncher",
