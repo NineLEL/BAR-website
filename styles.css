@@ -478,11 +478,7 @@ main:focus {
 .hero-emphasis {
   font-weight: 500;
   font-style: italic;
-  background: var(--rainbow-gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  padding-right: 0.06em;
+  color: var(--fg-heading);
 }
 
 .hero-flow-cue {
