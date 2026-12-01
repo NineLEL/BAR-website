@@ -1,88 +1,89 @@
 ---
 name: BAR Tweak Packer
-description: Fastwork.com-inspired editorial minimalism with ink-navy bands, floating frosted-pill navigation, and tactile pastel sticky-note steps for Beyond All Reason.
+description: Monochrome black-and-white editorial dark mode with restrained architectural corners, Source Serif 4 + DM Sans typography, crisp hairline borders, and full rainbow spectrum accents for Beyond All Reason.
 colors:
-  surface-white: "#ffffff"
-  surface-subtle: "#fafafa"
-  surface-muted: "#f5f5f5"
-  ink-navy: "#131922"
-  ink-charcoal: "#2b313b"
-  ink-primary: "#171717"
-  ink-secondary: "#525252"
-  ink-muted: "#666666"
-  border-hairline: "#ebebeb"
-  border-strong: "#d4d4d4"
-  brand-blue: "#0074e2"
-  emerald-ready: "#007004"
-  danger-red: "#a50c25"
-  sticky-mint: "#bbf7d0"
-  sticky-yellow: "#fef08a"
-  sticky-lavender: "#e9d5ff"
+  canvas-black: "#000000"
+  surface-obsidian: "#0f0f0f"
+  surface-elevated: "#181818"
+  surface-hover: "#242424"
+  ink-white: "#ffffff"
+  ink-primary: "#f0f0f0"
+  ink-secondary: "#b5b5b5"
+  ink-muted: "#8c8c8c"
+  border-hairline: "#262626"
+  border-strong: "#404040"
+  rainbow-red: "#ff5c5c"
+  rainbow-orange: "#ff9248"
+  rainbow-yellow: "#facc15"
+  rainbow-green: "#4ade80"
+  rainbow-green-btn: "#15803d"
+  rainbow-blue: "#38bdf8"
+  rainbow-indigo: "#818cf8"
+  rainbow-violet: "#c084fc"
 typography:
   display:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Avenir Next', Avenir, 'Segoe UI', Roboto, Arial, sans-serif"
+    fontFamily: "'Source Serif 4', Georgia, 'Times New Roman', serif"
     fontSize: "52px"
     fontWeight: 500
     lineHeight: 1.12
-    letterSpacing: "-0.03em"
+    letterSpacing: "-0.025em"
   headline:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Avenir Next', Avenir, 'Segoe UI', Roboto, Arial, sans-serif"
-    fontSize: "28px"
+    fontFamily: "'Source Serif 4', Georgia, 'Times New Roman', serif"
+    fontSize: "22px"
     fontWeight: 500
     lineHeight: 1.2
-    letterSpacing: "-0.02em"
-  title:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Avenir Next', Avenir, 'Segoe UI', Roboto, Arial, sans-serif"
-    fontSize: "18px"
-    fontWeight: 700
-    lineHeight: 1.3
     letterSpacing: "-0.015em"
+  title:
+    fontFamily: "'Source Serif 4', Georgia, 'Times New Roman', serif"
+    fontSize: "18px"
+    fontWeight: 500
+    lineHeight: 1.28
+    letterSpacing: "-0.01em"
   body:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Avenir Next', Avenir, 'Segoe UI', Roboto, Arial, sans-serif"
-    fontSize: "16px"
+    fontFamily: "'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif"
+    fontSize: "15.5px"
     fontWeight: 400
-    lineHeight: 1.5
-    letterSpacing: "0em"
+    lineHeight: 1.55
+    letterSpacing: "0.005em"
   label:
-    fontFamily: "ui-monospace, SFMono-Regular, 'SF Mono', Consolas, Menlo, monospace"
-    fontSize: "13px"
-    fontWeight: 600
+    fontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontSize: "12.5px"
+    fontWeight: 500
     lineHeight: 1.5
     letterSpacing: "0em"
 rounded:
-  sm: "10px"
-  md: "16px"
-  lg: "24px"
-  band: "32px"
-  pill: "999px"
+  xs: "4px"
+  sm: "6px"
+  md: "10px"
+  lg: "12px"
 spacing:
   xs: "8px"
   sm: "12px"
-  md: "18px"
-  lg: "28px"
-  xl: "40px"
+  md: "16px"
+  lg: "24px"
+  xl: "36px"
 components:
   button-primary:
-    backgroundColor: "{colors.ink-navy}"
-    textColor: "{colors.surface-white}"
-    rounded: "{rounded.pill}"
-    padding: "0 26px"
-    height: "48px"
+    backgroundColor: "{colors.ink-white}"
+    textColor: "{colors.canvas-black}"
+    rounded: "{rounded.sm}"
+    padding: "0 22px"
+    height: "44px"
   button-primary-hover:
-    backgroundColor: "{colors.ink-charcoal}"
+    backgroundColor: "#e5e5e5"
   button-copy:
-    backgroundColor: "{colors.emerald-ready}"
-    textColor: "{colors.surface-white}"
-    rounded: "{rounded.pill}"
-    padding: "7px 15px"
-    height: "38px"
-  button-nav:
-    backgroundColor: "{colors.ink-navy}"
-    textColor: "{colors.surface-white}"
-    rounded: "{rounded.pill}"
+    backgroundColor: "{colors.rainbow-green-btn}"
+    textColor: "{colors.ink-white}"
+    rounded: "{rounded.sm}"
     padding: "7px 14px"
+    height: "36px"
+  button-nav:
+    backgroundColor: "{colors.surface-elevated}"
+    textColor: "{colors.ink-white}"
+    rounded: "{rounded.sm}"
+    padding: "6px 12px"
   card-surface:
-    backgroundColor: "{colors.surface-white}"
+    backgroundColor: "{colors.surface-obsidian}"
     textColor: "{colors.ink-primary}"
     rounded: "{rounded.md}"
     padding: "16px 18px"
@@ -92,19 +93,19 @@ components:
 
 <!-- impeccable:design-map -->
 Name: BAR Tweak Packer
-Colors: primary: ink-navy #131922; secondary: brand-blue #0074e2; tertiary: emerald-ready #007004; neutral: surface-white #ffffff
-Fonts: -apple-system (display, headline, title, body); ui-monospace (label)
-Spacing: xs 8px, sm 12px, md 18px, lg 28px, xl 40px
-Radius: sm 10px, md 16px, lg 24px, band 32px, pill 999px
-North Star: "Editorial Minimalism & Tactile Sticky Notes"
+Colors: primary: ink-white #ffffff on canvas-black #000000; surface: surface-obsidian #0f0f0f; rainbow: #ff5c5c, #ff9248, #facc15, #4ade80, #38bdf8, #818cf8, #c084fc
+Fonts: Source Serif 4 (display, headline, title); DM Sans (body, UI); IBM Plex Mono (label, code)
+Spacing: xs 8px, sm 12px, md 16px, lg 24px, xl 36px
+Radius: xs 4px, sm 6px, md 10px, lg 12px
+North Star: "Monochrome Black & White Editorial Restraint with Rainbow Spectrum Accents"
 Rules:
-- The Monochrome Anchor Rule. Primary actions and active tabs use `#131922` ink-navy pills rather than saturated blue/orange blocks, reserving `#007004` strictly for Copy/Ready states and pastels strictly for the 3-step sticky notes.
+- The Monochrome & Prism Rule. Keep pure `#000000` black canvas, `#0f0f0f` flat hairline-bordered surfaces, pure `#ffffff` primary CTAs, single-line hero headline ("BAR tweaks, made simple"), and crisp `6px`–`12px` corners, accented purposefully with curated rainbow spectrum hues (`#ff5c5c`, `#ff9248`, `#facc15`, `#4ade80`, `#38bdf8`, `#c084fc`).
 Don't:
-- Don't reintroduce heavy royal-blue hero gradients or one-sided accent borders.
-- Don't place kickers/eyebrows above headings or emoji characters in UI chrome.
+- Don't reintroduce `999px` floating pill navbars, pill buttons, or pill search bars (only compact toggle switch tracks remain rounded).
+- Don't wrap the main hero headline across two lines or use tinted neutral canvases.
 Do:
-- Do preserve all `app.js` DOM IDs, ARIA tablist roles, and `tabular-nums` slot statistics.
-- Do keep pure `#ffffff` breathing room around the hero and workspace, reserving `#131922` for the 3-step sticky-note band, primary pills, and footer.
-- Do keep `>= 4.5:1` text contrast across all pastel sticky notes, pills, and buttons.
-Map: app.js
+- Do preserve all `app.js` and `mods.js` DOM IDs, ARIA tablist roles, and `tabular-nums` slot statistics.
+- Do pair `Source Serif 4` editorial headings with `DM Sans` UI controls and `IBM Plex Mono` for Lua, `!bset`, and numeric counters.
+- Do keep `>= 4.5:1` contrast across pure black surfaces, white controls, and every rainbow accent hue.
+Map: app.js, mods.js
 Full: .impeccable/design-full.md (read a section when you need its detail)
