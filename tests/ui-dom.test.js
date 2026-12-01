@@ -469,3 +469,38 @@ test("UI packs tweakunits cleanly, reports distinct overflow blockers, and prese
   const afterTa = app.doc.getElementById("defsInputs").querySelectorAll(".snippet").find((el) => !el.classList.contains("locked")).querySelector("textarea");
   assert.equal(afterTa, beforeTa);
 });
+
+test("UI icons are standardized on Iconify using the single lucide icon pack", async () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const body = html.slice(html.indexOf("<body>"));
+  assert.match(html, /iconify-icon\.min\.js/);
+  assert.doesNotMatch(body, /<svg\b/i);
+
+  const htmlIcons = Array.from(body.matchAll(/<iconify-icon\b[^>]*\bicon="([^"]+)"/g), (m) => m[1]);
+  assert.ok(htmlIcons.length > 0, "expected Iconify icons in index.html");
+  for (const name of htmlIcons) {
+    assert.match(name, /^lucide:[a-z0-9-]+$/);
+  }
+
+  const appSrc = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  assert.doesNotMatch(appSrc, /⛔/);
+  const jsIcons = Array.from(appSrc.matchAll(/setAttribute\("icon",\s*"([^"]+)"\)/g), (m) => m[1]);
+  assert.ok(jsIcons.length > 0, "expected Iconify icons in app.js");
+  for (const name of jsIcons) {
+    assert.match(name, /^lucide:[a-z0-9-]+$/);
+  }
+
+  const app = mountApp({ libData: { defs: [], units: [] } });
+  await Promise.resolve();
+  app.doc.getElementById("charLimit").value = "1000";
+  const ta = app.doc.getElementById("defsInputs").querySelectorAll(".snippet")[0].querySelector("textarea");
+  ta.value = "local big = '" + "x".repeat(900) + "'";
+  ta.oninput();
+  app.flushTimers();
+  const alertEl = app.doc.getElementById("defsSlots").querySelector(".limit-alert");
+  assert.ok(alertEl, "expected over-limit alert element");
+  const iconEl = alertEl.querySelector("iconify-icon");
+  assert.ok(iconEl, "expected iconify-icon inside over-limit alert");
+  assert.equal(iconEl.getAttribute("icon"), "lucide:ban");
+  assert.match(alertEl.textContent, /^DO NOT PASTE — \d+ characters over the lobby limit\./);
+});

@@ -639,7 +639,16 @@ function renderSlots(g) {
           var alert = document.createElement("div");
           alert.className = "limit-alert";
           alert.setAttribute("role", "alert");
-          alert.textContent = "⛔ DO NOT PASTE — " + (total - limit) + " characters over the lobby limit. Use Auto-pack or remove content.";
+          var alertIcon = document.createElement("iconify-icon");
+          alertIcon.className = "alert-icon";
+          alertIcon.setAttribute("icon", "lucide:ban");
+          alertIcon.setAttribute("width", "15");
+          alertIcon.setAttribute("height", "15");
+          alertIcon.setAttribute("aria-hidden", "true");
+          var alertMsg = document.createElement("span");
+          alertMsg.textContent = "DO NOT PASTE — " + (total - limit) + " characters over the lobby limit. Use Auto-pack or remove content.";
+          alert.appendChild(alertIcon);
+          alert.appendChild(alertMsg);
           div.appendChild(alert);
         }
         var pre = document.createElement("div");

@@ -462,18 +462,13 @@ main {
 }
 
 .howto-caret {
-  display: inline-block;
-  width: 0;
-  height: 0;
-  border-top: 4px solid transparent;
-  border-bottom: 4px solid transparent;
-  border-left: 5px solid var(--fg-dim);
-  transition: transform var(--fast) var(--ease);
+  color: var(--fg-dim);
+  transition: transform var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 
 .howto-details[open] .howto-caret {
   transform: rotate(90deg);
-  border-left-color: var(--accent);
+  color: var(--accent);
 }
 
 .howto-title {
@@ -599,6 +594,14 @@ main {
   white-space: nowrap;
   cursor: pointer;
   transition: color var(--fast) var(--ease), background var(--fast) var(--ease), border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+
+iconify-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  line-height: 1;
 }
 
 .tab-icon {
@@ -1233,6 +1236,9 @@ button:disabled {
 }
 
 .limit-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 10px 0;
   padding: 10px 14px;
   border: 1px solid var(--danger-border);
@@ -1242,6 +1248,11 @@ button:disabled {
   font-weight: 650;
   font-size: 0.82rem;
   line-height: 1.45;
+}
+
+.limit-alert .alert-icon {
+  margin-top: 2px;
+  color: var(--danger);
 }
 
 .pack-notice-host {
