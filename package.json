@@ -9,14 +9,18 @@
   },
   "scripts": {
     "start": "node server.js",
+    "build": "node scripts/build-pages.js",
+    "lint": "npm run check",
     "sync:modoptions": "node scripts/sync-modoptions.js",
+    "sync:mods": "node scripts/sync-mods.js",
     "build:pages": "node scripts/build-pages.js",
     "test": "node --test",
     "test:pure": "node --test tests/pure.test.js",
     "test:client": "node --test tests/library-client.test.js",
     "test:server": "node --test tests/server.test.js",
     "test:tweaks": "node --test tests/tweaks.test.js",
-    "check": "node --check app.js && node --check app-pure.js && node --check app-library.js && node --check modoptions-catalog.js && node --check server.js && node --check scripts/build-pages.js && node --check scripts/sync-modoptions.js && node --check tests/library-client.test.js && node --check tests/modoptions.test.js && node --check tests/pages-build.test.js && node --check tests/pure.test.js && node --check tests/server.test.js && node --check tests/tweaks.test.js && node --check tests/ui-dom.test.js",
+    "test:mods": "node --test tests/mods.test.js",
+    "check": "node --check app.js && node --check app-pure.js && node --check app-library.js && node --check modoptions-catalog.js && node --check mods-pure.js && node --check mods-db.js && node --check mods-sync.js && node --check mods.js && node --check server.js && node --check scripts/build-pages.js && node --check scripts/sync-modoptions.js && node --check scripts/sync-mods.js && node --check tests/library-client.test.js && node --check tests/modoptions.test.js && node --check tests/mods.test.js && node --check tests/pages-build.test.js && node --check tests/pure.test.js && node --check tests/server.test.js && node --check tests/tweaks.test.js && node --check tests/ui-dom.test.js",
     "verify": "npm run check && npm test"
   }
 }
