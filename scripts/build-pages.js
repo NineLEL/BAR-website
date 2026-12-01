@@ -22,6 +22,16 @@ function buildPages(root, outputDir) {
 
   fs.mkdirSync(outputDir, { recursive: true });
   for (const file of SITE_FILES) fs.copyFileSync(path.join(root, file), path.join(outputDir, file));
+  const imagesSrcDir = path.join(root, "src", "assets", "images");
+  if (fs.existsSync(imagesSrcDir)) {
+    const imagesOutDir = path.join(outputDir, "src", "assets", "images");
+    fs.mkdirSync(imagesOutDir, { recursive: true });
+    for (const img of fs.readdirSync(imagesSrcDir)) {
+      if (/\.(?:jpg|jpeg|png|webp)$/i.test(img)) {
+        fs.copyFileSync(path.join(imagesSrcDir, img), path.join(imagesOutDir, img));
+      }
+    }
+  }
   fs.writeFileSync(path.join(outputDir, "library.json"), JSON.stringify(library) + "\n");
   return library;
 }

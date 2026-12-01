@@ -13,10 +13,14 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const modsPure = require("./mods-pure");
+const { createModsDb } = require("./mods-db");
+const { createSyncScheduler, safeGitHubFetch } = require("./mods-sync");
 
 const KINDS = ["defs", "units"];
 const SITE_FILES = [
   "index.html",
+  "mods.html",
   "guide.html",
   "guide-library.html",
   "guide-writing.html",
@@ -26,7 +30,9 @@ const SITE_FILES = [
   "app-pure.js",
   "app-library.js",
   "modoptions-catalog.js",
-  "app.js"
+  "app.js",
+  "mods-pure.js",
+  "mods.js"
 ];
 
 function scanLuaFiles(dir, prefix, options) {
@@ -78,12 +84,14 @@ function createConfiguration(options) {
   const env = options.env || process.env;
   const root = path.resolve(options.root || env.BAR_ROOT || __dirname);
   const tweaksDir = path.resolve(options.tweaksDir || env.BAR_TWEAKS_DIR || path.join(root, "tweaks"));
+  const modsDbFile = path.resolve(options.modsDbFile || env.BAR_MODS_DB || path.join(tweaksDir, "mods.db"));
   return {
     root: root,
     tweaksDir: tweaksDir,
     stateFile: path.join(tweaksDir, "state.json"),
     defaultStateFile: path.join(tweaksDir, "state.defaults.json"),
-    hiddenFile: path.join(tweaksDir, "hidden.json")
+    hiddenFile: path.join(tweaksDir, "hidden.json"),
+    modsDbFile: modsDbFile
   };
 }
 
@@ -177,9 +185,15 @@ const MIME = {
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
   ".svg": "image/svg+xml"
 };
-const STATIC_FILES = new Set(SITE_FILES.concat(["library.json"]));
+const MOD_COVER_ASSETS = Array.from(new Set(Object.values(modsPure.CATEGORY_COVER_URLS || {}).map(function (p) {
+  return String(p || "").replace(/^\/+/, "");
+}).filter(Boolean)));
+const STATIC_FILES = new Set(SITE_FILES.concat(["library.json"], MOD_COVER_ASSETS));
 function serveStatic(root, res, urlPath) {
   let rel;
   try {
@@ -188,19 +202,25 @@ function serveStatic(root, res, urlPath) {
     res.writeHead(400); res.end("bad request"); return;
   }
   if (!rel) rel = "index.html";
+  if (rel === "mods" || rel === "mods/") rel = "mods.html";
   if (!STATIC_FILES.has(rel)) { res.writeHead(404); res.end("not found"); return; }
   const rootPath = path.resolve(root);
-  const file = path.join(rootPath, rel);
+  const file = path.join(rootPath, ...rel.split("/"));
   let stat = null;
   try { stat = fs.statSync(file); } catch (e) { stat = null; }
   if (!stat || stat.isDirectory()) { res.writeHead(404); res.end("not found"); return; }
   try {
     const realRoot = fs.realpathSync(rootPath);
-    if (fs.realpathSync(file) !== path.join(realRoot, rel)) {
+    if (fs.realpathSync(file) !== path.join(realRoot, ...rel.split("/"))) {
       res.writeHead(404); res.end("not found"); return;
     }
   } catch (e) { res.writeHead(404); res.end("not found"); return; }
-  res.writeHead(200, { "Content-Type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream" });
+  const ext = path.extname(file).toLowerCase();
+  const headers = { "Content-Type": MIME[ext] || "application/octet-stream" };
+  if (ext === ".jpg" || ext === ".jpeg" || ext === ".png" || ext === ".webp") {
+    headers["Cache-Control"] = "public, max-age=86400";
+  }
+  res.writeHead(200, headers);
   fs.createReadStream(file).pipe(res);
 }
 function readBody(req) {
@@ -224,20 +244,47 @@ function readBody(req) {
   });
 }
 
-function createRequestHandler(config, library) {
+function sendJson(res, statusCode, payload, extraHeaders) {
+  const headers = Object.assign({ "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }, extraHeaders || {});
+  res.writeHead(statusCode, headers);
+  res.end(JSON.stringify(payload));
+}
+
+async function readJsonBody(req) {
+  const raw = await readBody(req);
+  if (!raw || !raw.trim()) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return (parsed && typeof parsed === "object") ? parsed : {};
+  } catch (e) {
+    const error = new Error("invalid json");
+    error.statusCode = 400;
+    throw error;
+  }
+}
+
+function createRequestHandler(config, library, modsContext) {
   return function (req, res) {
     (async function () {
-      if (req.method === "GET" && req.url.split("?")[0] === "/api/tweaks") {
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(req.url, "http://localhost");
+      } catch (e) {
+        res.writeHead(400); res.end("bad request"); return;
+      }
+      const pathname = parsedUrl.pathname;
+
+      if (req.method === "GET" && pathname === "/api/tweaks") {
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
         res.end(JSON.stringify(library.listTweaks()));
         return;
       }
-      if (req.method === "GET" && req.url.split("?")[0] === "/api/tweaks/version") {
+      if (req.method === "GET" && pathname === "/api/tweaks/version") {
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
         res.end(JSON.stringify({ version: library.libraryVersion() }));
         return;
       }
-      if (req.method === "POST" && req.url === "/api/tweaks/toggle") {
+      if (req.method === "POST" && pathname === "/api/tweaks/toggle") {
         let data = {};
         try { data = JSON.parse((await readBody(req)) || "{}"); } catch (e) {
           if (e.statusCode === 413) throw e;
@@ -259,6 +306,148 @@ function createRequestHandler(config, library) {
         res.end(JSON.stringify({ ok: true }));
         return;
       }
+
+      /* ---------- BAR Mod Browser API routes ---------- */
+      if (pathname.startsWith("/api/mods")) {
+        const db = modsContext.getDb();
+        const scheduler = modsContext.getScheduler();
+
+        if (req.method === "GET" && pathname === "/api/mods") {
+          const result = db.listMods({
+            q: parsedUrl.searchParams.get("q") || "",
+            category: parsedUrl.searchParams.get("category") || "All",
+            sourceType: parsedUrl.searchParams.get("sourceType") || "all",
+            sort: parsedUrl.searchParams.get("sort") || "updated"
+          });
+          result.scheduler = scheduler.getStatus();
+          sendJson(res, 200, result);
+          return;
+        }
+
+        if (req.method === "POST" && pathname === "/api/mods/preview-bset") {
+          const body = await readJsonBody(req);
+          const report = modsPure.decodeAndValidateBset(body.input || body.bsetCommand || "", {
+            charLimit: body.charLimit,
+            defaultKind: body.defaultKind
+          });
+          sendJson(res, 200, report);
+          return;
+        }
+
+        if (req.method === "POST" && pathname === "/api/mods/submit") {
+          const body = await readJsonBody(req);
+          const outcome = db.submitBsetMod(body);
+          if (!outcome.ok) {
+            sendJson(res, 400, outcome);
+            return;
+          }
+          sendJson(res, 201, outcome);
+          return;
+        }
+
+        if (req.method === "GET" && pathname === "/api/mods/sources") {
+          sendJson(res, 200, {
+            sources: db.listSources(),
+            runs: db.listSyncRuns(10),
+            scheduler: scheduler.getStatus()
+          });
+          return;
+        }
+
+        if (req.method === "POST" && pathname === "/api/mods/sources") {
+          const body = await readJsonBody(req);
+          const outcome = db.addSource(body);
+          if (!outcome.ok) {
+            sendJson(res, 400, outcome);
+            return;
+          }
+          sendJson(res, 201, outcome);
+          return;
+        }
+
+        if (pathname.startsWith("/api/mods/sources/")) {
+          const sourceId = decodeURIComponent(pathname.slice("/api/mods/sources/".length));
+          if (!sourceId || sourceId.includes("/")) {
+            sendJson(res, 400, { ok: false, error: "Invalid source id." });
+            return;
+          }
+          if (req.method === "PATCH") {
+            const body = await readJsonBody(req);
+            if (typeof body.enabled !== "boolean") {
+              sendJson(res, 400, { ok: false, error: "enabled boolean is required." });
+              return;
+            }
+            const outcome = db.setSourceEnabled(sourceId, body.enabled);
+            sendJson(res, outcome.ok ? 200 : 404, outcome);
+            return;
+          }
+          if (req.method === "DELETE") {
+            const outcome = db.removeSource(sourceId);
+            sendJson(res, outcome.ok ? 200 : 400, outcome);
+            return;
+          }
+          res.writeHead(405); res.end("method not allowed"); return;
+        }
+
+        if (req.method === "POST" && pathname === "/api/mods/sync") {
+          const body = await readJsonBody(req);
+          const summary = await scheduler.runNow(body.sourceId ? { sourceId: String(body.sourceId) } : {});
+          sendJson(res, 200, { ok: summary.status !== "error", summary: summary, scheduler: scheduler.getStatus() });
+          return;
+        }
+
+        const downloadMatch = pathname.match(/^\/api\/mods\/([^/]+)\/download$/);
+        if (req.method === "GET" && downloadMatch) {
+          const modId = decodeURIComponent(downloadMatch[1]);
+          const mod = db.getModById(modId);
+          if (!mod) {
+            res.writeHead(404); res.end("not found"); return;
+          }
+          const wantCommand = parsedUrl.searchParams.get("format") === "bset";
+          let content = wantCommand && mod.bsetCommand ? mod.bsetCommand : (mod.luaSource || mod.bsetCommand || "");
+          let filename = wantCommand && mod.bsetCommand
+            ? modsPure.sanitizeDownloadFilename(mod.slug + "_bset", ".txt")
+            : modsPure.sanitizeDownloadFilename(mod.filename || mod.slug, ".lua");
+
+          if (!content && mod.downloadUrl) {
+            try {
+              const upstream = await safeGitHubFetch(mod.downloadUrl, {}, modsContext.fetchFn);
+              if (upstream.ok) {
+                content = await upstream.text();
+              }
+            } catch (e) {
+              // Fall through to 502 below
+            }
+          }
+          if (!content) {
+            res.writeHead(404); res.end("file content unavailable"); return;
+          }
+          res.writeHead(200, {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="' + filename + '"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store"
+          });
+          res.end(content);
+          return;
+        }
+
+        const detailMatch = pathname.match(/^\/api\/mods\/([^/]+)$/);
+        if (req.method === "GET" && detailMatch) {
+          const modId = decodeURIComponent(detailMatch[1]);
+          const mod = db.getModById(modId);
+          if (!mod) {
+            sendJson(res, 404, { ok: false, error: "Mod not found." });
+            return;
+          }
+          const getInfo = mod.luaSource && !mod.tweakKind ? modsPure.parseWidgetGetInfo(mod.luaSource) : null;
+          sendJson(res, 200, { mod: mod, getInfo: getInfo ? getInfo.info : null });
+          return;
+        }
+
+        res.writeHead(405); res.end("method not allowed"); return;
+      }
+
       if (req.method === "GET") { serveStatic(config.root, res, req.url); return; }
       res.writeHead(405); res.end("method not allowed");
     })().catch(function (e) {
@@ -273,9 +462,33 @@ function createRequestHandler(config, library) {
 }
 
 function createServer(options) {
+  options = options || {};
   const config = createConfiguration(options);
   const library = createLibrary(config);
-  const server = http.createServer(createRequestHandler(config, library));
+  let modsDb = null;
+  let modsScheduler = null;
+
+  function getDb() {
+    if (!modsDb) modsDb = createModsDb(config.modsDbFile);
+    return modsDb;
+  }
+  function getScheduler() {
+    if (!modsScheduler) {
+      modsScheduler = createSyncScheduler(getDb(), {
+        fetchFn: options.fetchFn,
+        intervalMs: options.syncIntervalMs
+      });
+    }
+    return modsScheduler;
+  }
+
+  const modsContext = { getDb: getDb, getScheduler: getScheduler, fetchFn: options.fetchFn };
+  const server = http.createServer(createRequestHandler(config, library, modsContext));
+  server.on("close", function () {
+    if (modsScheduler) modsScheduler.stop();
+    if (modsDb) { modsDb.close(); modsDb = null; }
+  });
+
   return {
     server: server,
     safeName: safeName,
@@ -287,8 +500,10 @@ function createServer(options) {
     serveStatic: function (res, urlPath) { return serveStatic(config.root, res, urlPath); },
     readBody: readBody,
     ensureDirs: library.ensureDirs,
+    getModsDb: getDb,
+    getModsScheduler: getScheduler,
     KINDS: KINDS,
-    getPaths: function () { return { ROOT: config.root, TWEAKS_DIR: config.tweaksDir, STATE_FILE: config.stateFile }; }
+    getPaths: function () { return { ROOT: config.root, TWEAKS_DIR: config.tweaksDir, STATE_FILE: config.stateFile, MODS_DB_FILE: config.modsDbFile }; }
   };
 }
 
@@ -299,9 +514,12 @@ function getDefaultInstance() {
 }
 
 if (require.main === module) {
-  const PORT = parseInt(process.argv[2], 10) || 8080;
+  const PORT = parseInt(process.argv[2] || process.env.PORT, 10) || 8080;
   const instance = createServer();
   instance.ensureDirs();
+  instance.getModsDb();
+  const scheduler = instance.getModsScheduler();
+  scheduler.start({ initialDelayMs: 4000 });
   instance.watchLibraryUpdates();
   const server = instance.server;
   function listen(port) {
@@ -325,9 +543,10 @@ if (require.main === module) {
         "  " + terminalStyle("◆ BAR TWEAK PACKER", "1;33"),
         "  " + terminalStyle("────────────────────────────────────", "90"),
         "  " + terminalStyle("●", "32") + " " + terminalStyle("READY", "1;32") + "  " + terminalStyle(url, "36"),
-        "  " + terminalStyle("Library", "90") + "    " + libraryPath,
-        "  " + terminalStyle("Live reload", "90") + " Enabled — tweak changes are picked up automatically",
-        "  " + terminalStyle("Stop", "90") + "       Press Ctrl+C",
+        "  " + terminalStyle("Mod Browser", "90") + " " + terminalStyle(url + "/mods", "36"),
+        "  " + terminalStyle("Library", "90") + "     " + libraryPath,
+        "  " + terminalStyle("GitHub Sync", "90") + " Scheduled every " + Math.round(scheduler.getStatus().intervalMs / 3600000) + "h",
+        "  " + terminalStyle("Stop", "90") + "        Press Ctrl+C",
         ""
       ].join("\n"));
     }
