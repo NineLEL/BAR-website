@@ -10,7 +10,7 @@ const path = require("node:path");
 const pure = require("../app-pure");
 const modsPure = require("../mods-pure");
 const { createModsDb } = require("../mods-db");
-const { syncAllSources, safeGitHubFetch } = require("../mods-sync");
+const { syncAllSources, safeGitHubFetch, createSyncScheduler } = require("../mods-sync");
 const { createServer } = require("../server");
 
 function httpReq(port, method, urlPath, body, headers = {}) {
@@ -163,8 +163,62 @@ describe("mods-pure: GitHub source allowlist & SSRF guard", () => {
     assert.equal(modsPure.sanitizeExternalUrl("https://github.com/beyond-all-reason/BAR-Widgets"), "https://github.com/beyond-all-reason/BAR-Widgets");
     assert.equal(modsPure.sanitizeImageUrl("javascript:alert(1)"), "");
     assert.equal(modsPure.sanitizeImageUrl("http://example.com/a.png"), "");
-    assert.equal(modsPure.sanitizeImageUrl("/src/assets/images/mod_cover_tactical_1796091304917.jpg"), "/src/assets/images/mod_cover_tactical_1796091304917.jpg");
+    assert.equal(modsPure.sanitizeImageUrl("src/assets/images/mod_cover_tactical_1796091304917.jpg"), "src/assets/images/mod_cover_tactical_1796091304917.jpg");
+    assert.equal(modsPure.sanitizeImageUrl("/src/assets/images/mod_cover_tactical_1796091304917.jpg"), "src/assets/images/mod_cover_tactical_1796091304917.jpg");
     assert.equal(modsPure.sanitizeImageUrl("https://raw.githubusercontent.com/beyond-all-reason/BAR-Widgets/main/cover.png"), "https://raw.githubusercontent.com/beyond-all-reason/BAR-Widgets/main/cover.png");
+  });
+
+  it("re-validates redirect targets in safeGitHubFetch and strips Authorization off api.github.com", async () => {
+    const seenCalls = [];
+    const okRedirectFetch = async (url, opts) => {
+      seenCalls.push({ url, redirect: opts.redirect, auth: opts.headers && opts.headers.Authorization });
+      if (url === "https://api.github.com/repos/foo/bar/contents/a.lua") {
+        return {
+          status: 302,
+          ok: false,
+          headers: { get: (k) => (k.toLowerCase() === "location" ? "https://raw.githubusercontent.com/foo/bar/main/a.lua" : null) }
+        };
+      }
+      return { status: 200, ok: true, text: async () => "ok" };
+    };
+    const prevToken = process.env.GITHUB_TOKEN;
+    process.env.GITHUB_TOKEN = "ghp_secret_test";
+    try {
+      const res = await safeGitHubFetch(
+        "https://api.github.com/repos/foo/bar/contents/a.lua",
+        {},
+        okRedirectFetch
+      );
+      assert.equal(res.status, 200);
+      assert.equal(seenCalls.length, 2);
+      assert.equal(seenCalls[0].redirect, "manual");
+      assert.equal(seenCalls[0].auth, "Bearer ghp_secret_test");
+      assert.equal(seenCalls[1].redirect, "manual");
+      assert.equal(seenCalls[1].auth, undefined, "Authorization must not leak to raw.githubusercontent.com");
+    } finally {
+      if (prevToken === undefined) delete process.env.GITHUB_TOKEN;
+      else process.env.GITHUB_TOKEN = prevToken;
+    }
+
+    const evilRedirectFetch = async () => ({
+      status: 302,
+      ok: false,
+      headers: { get: (k) => (k.toLowerCase() === "location" ? "https://169.254.169.254/latest/meta-data" : null) }
+    });
+    await assert.rejects(
+      () => safeGitHubFetch("https://raw.githubusercontent.com/foo/bar/main/a.lua", {}, evilRedirectFetch),
+      /Blocked outbound/
+    );
+
+    const httpDowngradeFetch = async () => ({
+      status: 301,
+      ok: false,
+      headers: { get: (k) => (k.toLowerCase() === "location" ? "http://raw.githubusercontent.com/foo/bar/main/a.lua" : null) }
+    });
+    await assert.rejects(
+      () => safeGitHubFetch("https://raw.githubusercontent.com/foo/bar/main/a.lua", {}, httpDowngradeFetch),
+      /Blocked outbound/
+    );
   });
 });
 
@@ -192,7 +246,7 @@ describe("mods-pure: categorization, short descriptions, and cover artwork", () 
     assert.match(emptyFallback, /Alice/);
 
     for (const cat of modsPure.MOD_CATEGORIES) {
-      assert.match(modsPure.getCategoryCoverUrl(cat), /^\/src\/assets\/images\/mod_cover_.*\.jpg$/);
+      assert.match(modsPure.getCategoryCoverUrl(cat), /^src\/assets\/images\/mod_cover_.*\.jpg$/);
       assert.ok(modsPure.getCategoryDescription(cat).length > 10);
     }
   });
@@ -294,14 +348,21 @@ describe("mods-sync & HTTP API integration", () => {
 
     const list = JSON.parse((await httpReq(port, "GET", "/api/mods")).body);
     assert.ok(list.total >= 6);
+    assert.ok(list.mods.every((m) => m.luaSource === undefined), "listMods should not return full luaSource blobs");
 
     const search = JSON.parse((await httpReq(port, "GET", "/api/mods?q=Pipette")).body);
     assert.equal(search.filtered, 1);
     assert.equal(search.mods[0].slug, "cmd_pipette_build");
+    assert.equal(search.mods[0].hasLuaSource, false, "seeded BAR widget should not store broken stub luaSource");
+
+    // Seeded BAR widget download falls back to upstream downloadUrl and returns 502 if upstream fails
+    const failedDl = await httpReq(port, "GET", "/api/mods/" + encodeURIComponent(search.mods[0].id) + "/download");
+    assert.equal(failedDl.status, 502);
 
     const tweaks = JSON.parse((await httpReq(port, "GET", "/api/mods?category=Game%20Tweaks")).body);
     assert.ok(tweaks.mods.length >= 2);
     assert.ok(tweaks.mods.every((m) => m.category === "Game Tweaks"));
+    assert.ok(tweaks.mods.every((m) => m.hasLuaSource === true));
   });
 
   it("syncs BAR-Widgets manifest.json, community repo widget:GetInfo(), and GitHub Gist into SQLite", async () => {
@@ -334,7 +395,12 @@ describe("mods-sync & HTTP API integration", () => {
     assert.equal(radar.mods[0].sourceType, "bar-widgets");
     assert.equal(radar.mods[0].category, "Map & Tactical");
     assert.ok(radar.mods[0].shortDescription.length > 0);
-    assert.match(radar.mods[0].coverUrl, /^\/src\/assets\/images\/mod_cover_.*\.jpg$/);
+    assert.match(radar.mods[0].coverUrl, /^src\/assets\/images\/mod_cover_.*\.jpg$/);
+    assert.equal(radar.mods[0].hasLuaSource, true);
+
+    // Stale seeded bar-widgets rows not returned by upstream sync must be pruned
+    const stalePipette = JSON.parse((await httpReq(port, "GET", "/api/mods?q=Pipette")).body);
+    assert.equal(stalePipette.filtered, 0, "stale seeded bar-widgets should be pruned after sync");
 
     const reclaim = JSON.parse((await httpReq(port, "GET", "/api/mods?q=Smart%20Reclaim")).body);
     assert.equal(reclaim.mods.length, 1);
@@ -391,5 +457,188 @@ describe("mods-sync & HTTP API integration", () => {
     const found = JSON.parse((await httpReq(port, "GET", "/api/mods?q=Ultra%20Cheap")).body);
     assert.equal(found.mods.length, 1);
     assert.equal(found.mods[0].author, "Commander42");
+  });
+});
+
+describe("mods-db & mods-sync: lifecycle, caching, ID uniqueness, and scheduler queuing", () => {
+  it("hides disabled sources in listMods, cascades deletes in removeSource, and prevents addSource ID collisions", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bar-mods-db-test-"));
+    try {
+      const db = createModsDb(path.join(tmpDir, "mods.db"));
+
+      // Same owner/repo added twice back-to-back in the same millisecond (different branch/path)
+      const r1 = db.addSource({
+        url: "same-owner/same-repo",
+        branch: "main",
+        pathPrefix: "v1",
+        label: "Same Repo v1"
+      });
+      const r2 = db.addSource({
+        url: "same-owner/same-repo",
+        branch: "dev",
+        pathPrefix: "v2",
+        label: "Same Repo v2"
+      });
+      assert.equal(r1.ok, true);
+      assert.equal(r2.ok, true);
+      const s1 = r1.source;
+      const s2 = r2.source;
+      assert.notEqual(s1.id, s2.id);
+      assert.equal(db.getSourceById(s1.id).branch, "main");
+      assert.equal(db.getSourceById(s2.id).branch, "dev");
+
+      db.upsertMod({
+        id: "github-repo:same-owner/same-repo:a",
+        slug: "mod_a",
+        name: "Mod A",
+        sourceType: "github-repo",
+        sourceId: s1.id,
+        category: "UI & HUD",
+        luaSource: "function widget:GetInfo() return { name = 'Mod A' } end"
+      });
+      db.upsertMod({
+        id: "github-repo:same-owner/same-repo:b",
+        slug: "mod_b",
+        name: "Mod B",
+        sourceType: "github-repo",
+        sourceId: s2.id,
+        category: "UI & HUD",
+        luaSource: "function widget:GetInfo() return { name = 'Mod B' } end"
+      });
+
+      const beforeDisable = db.listMods({ q: "Mod A" });
+      assert.equal(beforeDisable.mods.length, 1);
+      const totalBefore = db.listMods({}).total;
+
+      // Disabling s1 hides its mods from listMods and decrements total
+      db.setSourceEnabled(s1.id, false);
+      assert.equal(db.listMods({ q: "Mod A" }).mods.length, 0);
+      assert.equal(db.listMods({}).total, totalBefore - 1);
+      assert.equal(db.listMods({ q: "Mod B" }).mods.length, 1);
+
+      // Re-enabling restores visibility
+      db.setSourceEnabled(s1.id, true);
+      assert.equal(db.listMods({ q: "Mod A" }).mods.length, 1);
+
+      // Removing s1 deletes its associated mods transactionally while keeping s2 intact
+      const removed = db.removeSource(s1.id);
+      assert.equal(removed.ok, true);
+      assert.equal(db.getSourceById(s1.id), null);
+      assert.equal(db.getModById("github-repo:same-owner/same-repo:a"), null);
+      assert.ok(db.getModById("github-repo:same-owner/same-repo:b"));
+      db.close();
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("caches manifest.json per directory and prunes removed files on subsequent GitHub repo sync", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bar-mods-cache-test-"));
+    try {
+      const db = createModsDb(path.join(tmpDir, "mods.db"));
+      const added = db.addSource({
+        url: "cache-owner/cache-repo",
+        branch: "main",
+        label: "Cache Repo"
+      });
+      assert.equal(added.ok, true);
+      const source = added.source;
+
+      let manifestFetches = 0;
+      let includeSecondWidget = true;
+      const mockFetch = async (url) => {
+        const mkRes = (body, status = 200) => ({
+          ok: status >= 200 && status < 300,
+          status,
+          json: async () => (typeof body === "string" ? JSON.parse(body) : body),
+          text: async () => (typeof body === "string" ? body : JSON.stringify(body))
+        });
+        if (url.includes("/git/trees/")) {
+          const tree = [
+            { type: "blob", path: "pack/manifest.json", size: 120 },
+            { type: "blob", path: "pack/one.lua", size: 200 }
+          ];
+          if (includeSecondWidget) {
+            tree.push({ type: "blob", path: "pack/two.lua", size: 200 });
+          }
+          return mkRes({ tree });
+        }
+        if (url.endsWith("/pack/manifest.json")) {
+          manifestFetches++;
+          return mkRes({ description: "Shared pack manifest", author: "PackAuthor" });
+        }
+        if (url.endsWith("/pack/one.lua")) {
+          return mkRes('function widget:GetInfo() return { name = "Pack One", desc = "First" } end');
+        }
+        if (url.endsWith("/pack/two.lua")) {
+          return mkRes('function widget:GetInfo() return { name = "Pack Two", desc = "Second" } end');
+        }
+        return mkRes("not found", 404);
+      };
+
+      const first = await syncAllSources(db, { sourceId: source.id, fetchFn: mockFetch });
+      assert.equal(first.status, "ok");
+      assert.equal(first.modsIndexed, 2);
+      assert.equal(manifestFetches, 1, "manifest.json in the same directory should be fetched once");
+      assert.equal(db.listMods({ q: "Pack Two" }).mods.length, 1);
+
+      // Re-sync with pack/two.lua removed upstream -> pruned cleanly
+      includeSecondWidget = false;
+      const second = await syncAllSources(db, { sourceId: source.id, fetchFn: mockFetch });
+      assert.equal(second.status, "ok");
+      assert.equal(second.modsIndexed, 1);
+      assert.equal(db.listMods({ q: "Pack One" }).mods.length, 1);
+      assert.equal(db.listMods({ q: "Pack Two" }).mods.length, 0);
+      db.close();
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("queues scoped runNow({ sourceId }) when another sync is already in flight", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bar-mods-sched-test-"));
+    try {
+      const db = createModsDb(path.join(tmpDir, "mods.db"));
+      for (const s of db.listSources()) db.setSourceEnabled(s.id, false);
+      const s1 = db.addSource({ url: "o1/r1", branch: "main", label: "R1" }).source;
+      const s2 = db.addSource({ url: "o2/r2", branch: "main", label: "R2" }).source;
+
+      let releaseFirst;
+      const firstStarted = new Promise((resolve) => {
+        releaseFirst = resolve;
+      });
+      let unblockFirst;
+      const firstGate = new Promise((resolve) => { unblockFirst = resolve; });
+
+      const fetchedRepos = [];
+      const mockFetch = async (url) => {
+        if (url.includes("/repos/o1/r1/")) {
+          fetchedRepos.push("o1/r1");
+          releaseFirst();
+          await firstGate;
+          return { ok: true, status: 200, json: async () => ({ tree: [] }), text: async () => "{}" };
+        }
+        if (url.includes("/repos/o2/r2/")) {
+          fetchedRepos.push("o2/r2");
+          return { ok: true, status: 200, json: async () => ({ tree: [] }), text: async () => "{}" };
+        }
+        return { ok: false, status: 404, json: async () => ({}), text: async () => "" };
+      };
+
+      const scheduler = createSyncScheduler(db, { fetchFn: mockFetch, intervalMs: 0 });
+      const p1 = scheduler.runNow({ sourceId: s1.id });
+      await firstStarted;
+      const p2 = scheduler.runNow({ sourceId: s2.id });
+      unblockFirst();
+
+      const [r1, r2] = await Promise.all([p1, p2]);
+      assert.equal(r1.status, "ok");
+      assert.equal(r2.status, "ok");
+      assert.deepEqual(fetchedRepos, ["o1/r1", "o2/r2"]);
+      assert.equal(scheduler.getStatus().isSyncing, false);
+      db.close();
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

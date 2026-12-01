@@ -129,6 +129,11 @@ function createElement(doc, tagName) {
     getAttribute(name) {
       return this.attributes.has(name) ? this.attributes.get(name) : null;
     },
+    removeAttribute(name) {
+      this.attributes.delete(name);
+      if (name === "id") this.id = "";
+      if (name.startsWith("data-")) delete this.dataset[name.slice(5)];
+    },
     querySelectorAll(selector) {
       const out = [];
       function walk(node) {
@@ -630,4 +635,373 @@ test("Modoptions presets, lobby ordering, Copy all for BAR auto-pack & failure g
   await Promise.resolve();
   assert.equal(rebooted.copiedTexts.length, countBefore);
   assert.match(rebooted.doc.getElementById("toast").textContent, /Could not pack tweakdefs/);
+});
+
+test("All HTML pages standardize on Iconify Lucide icons and relative mods.html links", () => {
+  const htmlPages = [
+    "index.html",
+    "mods.html",
+    "guide.html",
+    "guide-library.html",
+    "guide-writing.html",
+    "guide-troubleshooting.html",
+  ];
+  for (const file of htmlPages) {
+    const html = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+    assert.match(html, /iconify-icon\.min\.js/, `${file} should load the Iconify web component`);
+    assert.equal(/<svg\b/i.test(html), false, `${file} must not contain raw inline <svg> tags`);
+    assert.equal(/href="\/mods"/i.test(html), false, `${file} must use relative href="mods.html"`);
+    const icons = html.match(/<iconify-icon\b[^>]*>/gi) || [];
+    assert.ok(icons.length >= 6, `${file} should render Iconify Lucide navigation icons`);
+    for (const tag of icons) {
+      assert.match(tag, /icon="lucide:[a-z0-9-]+"/, `${file} icon must use the lucide pack: ${tag}`);
+      assert.match(tag, /aria-hidden="true"/, `${file} decorative icon must be aria-hidden: ${tag}`);
+    }
+  }
+});
+
+function mountModsApp(options = {}) {
+  const modsPure = require("../mods-pure");
+  const doc = {
+    _byId: new Map(),
+    activeElement: null,
+    body: null,
+    createElement(tag) {
+      const el = createElement(doc, tag);
+      el._listeners = new Map();
+      el.addEventListener = (type, fn) => {
+        if (!el._listeners.has(type)) el._listeners.set(type, []);
+        el._listeners.get(type).push(fn);
+      };
+      el.dispatchEvent = (type, evt = {}) => {
+        for (const fn of (el._listeners.get(type) || [])) fn(evt);
+      };
+      if (tag === "dialog") {
+        el.showModalCalls = 0;
+        el.showModal = () => {
+          if (el.open) throw new Error("InvalidStateError: dialog already open");
+          el.open = true;
+          el.showModalCalls++;
+        };
+        el.close = () => {
+          el.open = false;
+          el.dispatchEvent("close");
+        };
+      }
+      return el;
+    },
+    createDocumentFragment() {
+      return {
+        isFragment: true,
+        children: [],
+        appendChild(c) { this.children.push(c); return c; },
+      };
+    },
+    getElementById(id) { return doc._byId.get(id) || null; },
+    querySelectorAll(selector) {
+      if (selector === "[data-mods-tab]") {
+        const out = [];
+        function walk(node) {
+          for (const child of node.children) {
+            if (child.attributes && child.attributes.has("data-mods-tab")) out.push(child);
+            walk(child);
+          }
+        }
+        walk(doc.body);
+        return out;
+      }
+      return doc.body.querySelectorAll(selector);
+    },
+    querySelector(selector) { return doc.body.querySelector(selector); },
+  };
+  doc.body = doc.createElement("body");
+
+  function addEl(tag, id, attrs = {}) {
+    const el = doc.createElement(tag);
+    if (id) el.id = id;
+    Object.entries(attrs).forEach(([k, v]) => {
+      if (k === "class") el.className = v;
+      else if (k === "checked") el.checked = !!v;
+      else if (k === "value") el.value = String(v);
+      else if (k === "disabled") el.disabled = !!v;
+      else if (k === "hidden") el.hidden = !!v;
+      else el.setAttribute(k, v);
+    });
+    doc.body.appendChild(el);
+    return el;
+  }
+
+  ["browse", "submit", "sources"].forEach((tab, idx) => {
+    const btn = addEl("button", `modsTab-${tab}`, {
+      "data-mods-tab": tab,
+      "aria-controls": `modsPanel-${tab}`,
+      "aria-selected": idx === 0 ? "true" : "false",
+    });
+    if (tab === "browse") btn.appendChild(addEl("span", "modsBrowseCount"));
+    if (tab === "sources") btn.appendChild(addEl("span", "modsSourcesCount"));
+    addEl("section", `modsPanel-${tab}`, { hidden: idx !== 0 });
+  });
+
+  [
+    "openSubmitTabBtn", "syncNowHeroBtn", "syncNowPanelBtn", "modsSearchClear",
+    "modsViewGrouped", "modsViewGrid", "modsResetFiltersBtn", "bsetValidateBtn",
+    "bsetPublishBtn", "loadSampleUnitsBtn", "loadSampleDefsBtn", "addSourceBtn",
+    "modDialogClose", "modDialogCopyBset", "modDialogCopyLua",
+  ].forEach((id) => addEl("button", id));
+
+  addEl("div", "modsStatusBanner");
+  addEl("span", "modsSummaryLine");
+  addEl("span", "syncScheduleSummary");
+  addEl("div", "syncFeedbackBanner", { hidden: true });
+  addEl("input", "modsSearchInput", { value: "" });
+  addEl("select", "modsSourceFilter", { value: "all" });
+  addEl("select", "modsSortSelect", { value: "updated" });
+  addEl("div", "modsCategoryBar");
+  addEl("div", "modsGrid");
+  addEl("div", "modsEmptyState", { hidden: true });
+  addEl("div", "sourcesList");
+  addEl("div", "syncRunsList");
+  addEl("div", "toast", { class: "toast", hidden: true });
+
+  addEl("form", "bsetSubmitForm");
+  addEl("input", "bsetTitleInput", { value: "" });
+  addEl("input", "bsetAuthorInput", { value: "" });
+  addEl("select", "bsetCategoryInput", { value: "Game Tweaks" });
+  addEl("input", "bsetDescInput", { value: "" });
+  addEl("textarea", "bsetCommandInput", { value: "" });
+  addEl("span", "bsetCharCount");
+  addEl("div", "bsetMeterFill");
+  addEl("span", "bsetValidationState");
+  addEl("span", "bsetValidationMeta");
+  addEl("ul", "bsetErrorsList");
+  addEl("ul", "bsetWarningsList");
+  addEl("pre", "bsetDecodedPreview");
+  addEl("div", "bsetFormFeedback", { hidden: true });
+
+  addEl("form", "addSourceForm");
+  addEl("input", "sourceSpecInput", { value: "" });
+  addEl("input", "sourceBranchInput", { value: "" });
+  addEl("input", "sourceLabelInput", { value: "" });
+  addEl("div", "addSourceError", { hidden: true });
+
+  addEl("dialog", "modDetailDialog");
+  addEl("span", "modDialogKicker");
+  addEl("h2", "modDialogTitle");
+  addEl("p", "modDialogDesc");
+  addEl("div", "modDialogCoverWrap");
+  addEl("img", "modDialogCover");
+  addEl("dl", "modDialogMeta");
+  addEl("div", "modDialogBsetWrap", { hidden: true });
+  addEl("pre", "modDialogBset");
+  addEl("div", "modDialogKeybindsWrap", { hidden: true });
+  addEl("ul", "modDialogKeybinds");
+  addEl("pre", "modDialogLua");
+  addEl("a", "modDialogDownload");
+  addEl("a", "modDialogSourceLink");
+  addEl("a", "modDialogDiscordLink");
+
+  const timers = new Map();
+  let nextTimerId = 1;
+  const fetchFn = options.fetchFn || (async () => ({ ok: false, status: 404, json: async () => ({}) }));
+
+  const sandbox = {
+    BARAppPure: pure,
+    BARModsPure: modsPure,
+    document: doc,
+    window: {},
+    fetch: fetchFn,
+    URL,
+    URLSearchParams,
+    Blob,
+    navigator: { clipboard: { writeText: () => Promise.resolve() } },
+    setTimeout(fn, delay) {
+      const id = nextTimerId++;
+      timers.set(id, { fn, delay: Number(delay) || 0 });
+      return id;
+    },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
+    globalThis: null,
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.window = sandbox;
+
+  const modsSource = fs.readFileSync(path.join(__dirname, "..", "mods.js"), "utf8");
+  vm.createContext(sandbox);
+  vm.runInContext(modsSource, sandbox, { filename: "mods.js" });
+
+  return {
+    doc,
+    sandbox,
+    timers,
+    runTimerByDelay(targetDelay) {
+      for (const [id, entry] of Array.from(timers.entries())) {
+        if (entry.delay === targetDelay) {
+          timers.delete(id);
+          entry.fn();
+          return true;
+        }
+      }
+      return false;
+    },
+    flushMicrotasks: async () => {
+      for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));
+    },
+  };
+}
+
+test("mods.js falls back cleanly to static mods.json when /api/mods is unavailable", async () => {
+  const staticCatalog = {
+    staticMode: true,
+    mods: [
+      {
+        id: "bar-widgets:gui_alpha",
+        slug: "gui_alpha",
+        name: "Alpha Overlay",
+        description: "Draws tactical grid.",
+        shortDescription: "Draws tactical grid.",
+        author: "Tester",
+        category: "Map & Tactical",
+        sourceType: "bar-widgets",
+        filename: "gui_alpha.lua",
+        downloadUrl: "https://raw.githubusercontent.com/beyond-all-reason/BAR-Widgets/main/gui_alpha.lua",
+        coverUrl: "src/assets/images/mod_cover_tactical_1796091304917.jpg",
+        updatedAt: "2026-09-01T00:00:00.000Z",
+        luaSource: "",
+        hasLuaSource: false,
+      },
+    ],
+    sources: [{ id: "src-bar-widgets-official", label: "Official BAR-Widgets", enabled: true, modsCount: 1, owner: "beyond-all-reason", repo: "BAR-Widgets" }],
+    runs: [],
+  };
+
+  const app = mountModsApp({
+    fetchFn: async (url) => {
+      if (String(url).startsWith("api/mods")) return { ok: false, status: 404, json: async () => ({ error: "not found" }) };
+      if (String(url).startsWith("mods.json")) return { ok: true, status: 200, json: async () => staticCatalog };
+      return { ok: false, status: 404, json: async () => ({}) };
+    },
+  });
+  await app.flushMicrotasks();
+
+  assert.match(app.doc.getElementById("modsStatusBanner").textContent, /Static snapshot mode/i);
+  assert.match(app.doc.getElementById("modsGrid").textContent, /Alpha Overlay/);
+
+  // Inspecting in static mode opens dialog without network failure
+  const inspectBtn = app.doc.getElementById("modsGrid").querySelectorAll("button").find((b) => b.textContent === "Inspect");
+  assert.ok(inspectBtn);
+  inspectBtn.onclick();
+  await app.flushMicrotasks();
+  assert.equal(app.doc.getElementById("modDetailDialog").open, true);
+  assert.equal(app.doc.getElementById("modDialogTitle").textContent, "Alpha Overlay");
+});
+
+test("mods.js guards openModDetail races, showToast fade timers, and source PATCH/DELETE/POST sync errors", async () => {
+  const modsList = [
+    {
+      id: "m1",
+      slug: "mod_one",
+      name: "Mod One",
+      description: "First mod",
+      shortDescription: "First mod",
+      author: "A",
+      category: "UI & HUD",
+      sourceType: "github-repo",
+      filename: "mod_one.lua",
+      coverUrl: "src/assets/images/mod_cover_ui_1796091426619.jpg",
+    },
+    {
+      id: "m2",
+      slug: "mod_two",
+      name: "Mod Two",
+      description: "Second mod",
+      shortDescription: "Second mod",
+      author: "B",
+      category: "UI & HUD",
+      sourceType: "github-repo",
+      filename: "mod_two.lua",
+      coverUrl: "src/assets/images/mod_cover_ui_1796091426619.jpg",
+    },
+  ];
+  const sourcesList = [
+    { id: "src-custom", kind: "github-repo", owner: "u", repo: "r", branch: "main", label: "Custom Repo", enabled: true, modsCount: 2 },
+  ];
+
+  let resolveM1;
+  const m1Deferred = new Promise((resolve) => { resolveM1 = resolve; });
+
+  const app = mountModsApp({
+    fetchFn: async (url, opts = {}) => {
+      const u = String(url);
+      const method = (opts.method || "GET").toUpperCase();
+      if (u.startsWith("api/mods?")) {
+        return { ok: true, status: 200, json: async () => ({ mods: modsList, total: 2, filtered: 2, categories: [], sourceTypes: {} }) };
+      }
+      if (u === "api/mods/m1") {
+        await m1Deferred;
+        return { ok: true, status: 200, json: async () => ({ mod: modsList[0], getInfo: null }) };
+      }
+      if (u === "api/mods/m2") {
+        return { ok: true, status: 200, json: async () => ({ mod: modsList[1], getInfo: null }) };
+      }
+      if (u === "api/mods/sources" && method === "GET") {
+        return { ok: true, status: 200, json: async () => ({ sources: sourcesList, runs: [] }) };
+      }
+      if (u === "api/mods/sources/src-custom" && method === "PATCH") {
+        return { ok: false, status: 500, json: async () => ({ error: "db write failed" }) };
+      }
+      if (u === "api/mods/sources/src-custom" && method === "DELETE") {
+        return { ok: false, status: 500, json: async () => ({ error: "delete failed" }) };
+      }
+      if (u === "api/mods/sync" && method === "POST") {
+        return { ok: false, status: 503, json: async () => ({ error: "sync unavailable" }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ error: "not found" }) };
+    },
+  });
+  await app.flushMicrotasks();
+
+  // 1. openModDetail sequence guard + no InvalidStateError when dialog already open
+  const inspectBtns = app.doc.getElementById("modsGrid").querySelectorAll("button").filter((b) => b.textContent === "Inspect");
+  assert.equal(inspectBtns.length, 2);
+  inspectBtns[0].onclick(); // triggers slow m1
+  inspectBtns[1].onclick(); // triggers fast m2
+  await app.flushMicrotasks();
+  assert.equal(app.doc.getElementById("modDialogTitle").textContent, "Mod Two");
+  assert.equal(app.doc.getElementById("modDetailDialog").showModalCalls, 1);
+
+  // Now m1 resolves late -> must be ignored and must not overwrite Mod Two or call showModal() again
+  resolveM1();
+  await app.flushMicrotasks();
+  assert.equal(app.doc.getElementById("modDialogTitle").textContent, "Mod Two");
+  assert.equal(app.doc.getElementById("modDetailDialog").showModalCalls, 1);
+
+  // 2. Source PATCH/DELETE/POST sync error handling + showToast fade timer cancellation
+  app.doc.getElementById("modsTab-sources").dispatchEvent("click");
+  await app.flushMicrotasks();
+
+  const toggleInput = app.doc.getElementById("sourcesList").querySelector("input");
+  assert.ok(toggleInput);
+  toggleInput.checked = false;
+  toggleInput.onchange();
+  await app.flushMicrotasks();
+  assert.equal(toggleInput.checked, true, "failed PATCH should roll back toggle checkbox");
+  assert.match(app.doc.getElementById("toast").textContent, /db write failed/);
+
+  // Advance first toast into its 160ms fade-out window, then trigger another error toast
+  assert.equal(app.runTimerByDelay(3000), true);
+  const removeBtn = app.doc.getElementById("sourcesList").querySelectorAll("button").find((b) => b.textContent === "Remove");
+  removeBtn.onclick();
+  await app.flushMicrotasks();
+  assert.match(app.doc.getElementById("toast").textContent, /delete failed/);
+  assert.equal(app.doc.getElementById("toast").hidden, false);
+  // Stale 160ms timer should have been cleared so no 160ms timer fires now
+  assert.equal(app.runTimerByDelay(160), false, "nested 160ms hide timer should be cleared when a new toast is shown");
+
+  // Sync error shows toast and resets syncing state
+  app.doc.getElementById("syncNowHeroBtn").dispatchEvent("click");
+  await app.flushMicrotasks();
+  assert.match(app.doc.getElementById("toast").textContent, /sync unavailable/);
+  assert.equal(app.doc.getElementById("syncNowHeroBtn").disabled, false);
 });

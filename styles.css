@@ -296,7 +296,14 @@ pre,
   flex-shrink: 0;
 }
 
-.site-nav-link svg {
+iconify-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.site-nav-link iconify-icon {
   opacity: 0.72;
   flex-shrink: 0;
 }
@@ -306,7 +313,7 @@ pre,
   color: var(--fg-heading);
 }
 
-.site-nav-link:hover svg {
+.site-nav-link:hover iconify-icon {
   opacity: 1;
 }
 
@@ -317,17 +324,17 @@ pre,
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 
-.site-nav-link.active svg {
+.site-nav-link.active iconify-icon {
   opacity: 1;
 }
 
 /* Rainbow spectrum accents on top navigation icons */
-.site-nav-link:nth-child(1) svg { color: var(--rainbow-red); }
-.site-nav-link:nth-child(2) svg { color: var(--rainbow-orange); }
-.site-nav-link:nth-child(3) svg { color: var(--rainbow-yellow); }
-.site-nav-link:nth-child(4) svg { color: var(--rainbow-green); }
-.site-nav-link:nth-child(5) svg { color: var(--rainbow-blue); }
-.site-nav-link:nth-child(6) svg { color: var(--rainbow-violet); }
+.site-nav-link:nth-child(1) iconify-icon { color: var(--rainbow-red); }
+.site-nav-link:nth-child(2) iconify-icon { color: var(--rainbow-orange); }
+.site-nav-link:nth-child(3) iconify-icon { color: var(--rainbow-yellow); }
+.site-nav-link:nth-child(4) iconify-icon { color: var(--rainbow-green); }
+.site-nav-link:nth-child(5) iconify-icon { color: var(--rainbow-blue); }
+.site-nav-link:nth-child(6) iconify-icon { color: var(--rainbow-violet); }
 
 /* Output Settings Strip */
 .limits {
@@ -502,16 +509,16 @@ main:focus {
   color: var(--fg-secondary);
 }
 
-.hero-flow-pill svg {
+.hero-flow-pill iconify-icon {
   color: var(--rainbow-orange);
   flex-shrink: 0;
 }
 
-.hero-flow-pill:nth-of-type(2) svg {
+.hero-flow-pill:nth-of-type(2) iconify-icon {
   color: var(--rainbow-green);
 }
 
-.hero-flow-pill:nth-of-type(3) svg {
+.hero-flow-pill:nth-of-type(3) iconify-icon {
   color: var(--rainbow-violet);
 }
 

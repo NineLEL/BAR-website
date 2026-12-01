@@ -37,13 +37,13 @@
   };
 
   var CATEGORY_COVER_URLS = {
-    "Map & Tactical": "/src/assets/images/mod_cover_tactical_1796091304917.jpg",
-    "Economy & Stats": "/src/assets/images/mod_cover_ui_1796091303397.jpg",
-    "Commands & Build": "/src/assets/images/mod_cover_commands_1796091306019.jpg",
-    "Unit Control": "/src/assets/images/mod_cover_units_1796091306483.jpg",
-    "Visual & Camera": "/src/assets/images/mod_cover_visual_1796091307034.jpg",
-    "UI & HUD": "/src/assets/images/mod_cover_ui_1796091303397.jpg",
-    "Game Tweaks": "/src/assets/images/mod_cover_tweaks_1796091310907.jpg"
+    "Map & Tactical": "src/assets/images/mod_cover_tactical_1796091304917.jpg",
+    "Economy & Stats": "src/assets/images/mod_cover_ui_1796091303397.jpg",
+    "Commands & Build": "src/assets/images/mod_cover_commands_1796091306019.jpg",
+    "Unit Control": "src/assets/images/mod_cover_units_1796091306483.jpg",
+    "Visual & Camera": "src/assets/images/mod_cover_visual_1796091307034.jpg",
+    "UI & HUD": "src/assets/images/mod_cover_ui_1796091303397.jpg",
+    "Game Tweaks": "src/assets/images/mod_cover_tweaks_1796091310907.jpg"
   };
 
   var LEGACY_CATEGORY_MAP = {
@@ -987,8 +987,9 @@
     if (typeof url !== "string") return "";
     var trimmed = url.trim();
     if (!trimmed) return "";
-    if (/^\/src\/assets\/images\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp)$/i.test(trimmed)) {
-      return trimmed;
+    var relMatch = trimmed.match(/^\/?(src\/assets\/images\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp))$/i);
+    if (relMatch) {
+      return relMatch[1];
     }
     try {
       var parsed = new URL(trimmed);

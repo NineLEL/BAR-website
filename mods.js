@@ -24,21 +24,30 @@
     runs: [],
     activeModalMod: null,
     loadingMods: false,
-    syncing: false
+    syncing: false,
+    staticMode: false,
+    staticCatalog: null
   };
 
   var toastTimer = null;
+  var toastHideTimer = null;
   function showToast(message) {
     var toast = document.getElementById("toast");
     if (!toast) return;
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    if (toastHideTimer) { clearTimeout(toastHideTimer); toastHideTimer = null; }
     toast.textContent = message;
     toast.hidden = false;
     toast.style.display = "inline-flex";
     toast.classList.add("is-visible");
-    if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
+      toastTimer = null;
       toast.classList.remove("is-visible");
-      setTimeout(function () { toast.hidden = true; toast.style.display = "none"; }, 160);
+      toastHideTimer = setTimeout(function () {
+        toastHideTimer = null;
+        toast.hidden = true;
+        toast.style.display = "none";
+      }, 160);
     }, 3000);
   }
 
@@ -103,6 +112,108 @@
     if (tabName === "sources") loadSources();
   }
 
+  /* ---------- Static fallback helpers (GitHub Pages / offline build) ---------- */
+  var staticCatalogPromise = null;
+  function loadStaticCatalog() {
+    if (state.staticCatalog) return Promise.resolve(state.staticCatalog);
+    if (!staticCatalogPromise) {
+      staticCatalogPromise = fetch("mods.json?_=" + Date.now(), { cache: "no-store" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          state.staticMode = true;
+          state.staticCatalog = data;
+          return data;
+        })
+        .catch(function (err) {
+          staticCatalogPromise = null;
+          throw err;
+        });
+    }
+    return staticCatalogPromise;
+  }
+
+  function queryStaticCatalog(catalog) {
+    var allMods = Array.isArray(catalog.mods) ? catalog.mods.slice() : [];
+    var q = state.query.trim().toLowerCase();
+    var filtered = allMods.filter(function (mod) {
+      if (state.category && state.category !== "All" && mod.category !== state.category) return false;
+      if (state.sourceType && state.sourceType !== "all" && mod.sourceType !== state.sourceType) return false;
+      if (q) {
+        var hay = [
+          mod.name || "",
+          mod.description || "",
+          mod.author || "",
+          mod.slug || "",
+          Array.isArray(mod.tags) ? mod.tags.join(" ") : ""
+        ].join(" ").toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+
+    filtered.sort(function (a, b) {
+      if (state.sort === "name") return String(a.name || "").localeCompare(String(b.name || ""));
+      if (state.sort === "author") {
+        var cmp = String(a.author || "").localeCompare(String(b.author || ""));
+        return cmp !== 0 ? cmp : String(a.name || "").localeCompare(String(b.name || ""));
+      }
+      var ua = String(a.updatedAt || "");
+      var ub = String(b.updatedAt || "");
+      if (ub !== ua) return ub < ua ? -1 : 1;
+      return String(a.name || "").localeCompare(String(b.name || ""));
+    });
+
+    return {
+      mods: filtered,
+      total: allMods.length,
+      filtered: filtered.length,
+      categories: Array.isArray(catalog.categories) ? catalog.categories : [],
+      lastSync: catalog.lastSync || null,
+      scheduler: null
+    };
+  }
+
+  function configureDownloadLink(anchorEl, mod) {
+    anchorEl.onclick = null;
+    anchorEl.removeAttribute("target");
+    anchorEl.removeAttribute("rel");
+    var filename = mod.filename || (mod.slug + ".lua");
+    if (state.staticMode) {
+      if (mod.luaSource || mod.bsetCommand) {
+        anchorEl.href = "#";
+        anchorEl.setAttribute("download", filename);
+        anchorEl.onclick = function (e) {
+          e.preventDefault();
+          var text = mod.luaSource || mod.bsetCommand || "";
+          if (!text || typeof Blob === "undefined" || !window.URL || typeof URL.createObjectURL !== "function") return;
+          var blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+          var blobUrl = URL.createObjectURL(blob);
+          var tmp = document.createElement("a");
+          tmp.href = blobUrl;
+          tmp.download = filename;
+          document.body.appendChild(tmp);
+          tmp.click();
+          document.body.removeChild(tmp);
+          setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 1000);
+        };
+        return;
+      }
+      var safeUpstream = modsPure.sanitizeExternalUrl(mod.downloadUrl);
+      if (safeUpstream) {
+        anchorEl.href = safeUpstream;
+        anchorEl.setAttribute("target", "_blank");
+        anchorEl.setAttribute("rel", "noopener noreferrer");
+        anchorEl.removeAttribute("download");
+        return;
+      }
+    }
+    anchorEl.href = "api/mods/" + encodeURIComponent(mod.id) + "/download";
+    anchorEl.setAttribute("download", filename);
+  }
+
   /* ---------- Fetch & render catalog ---------- */
   var fetchCounter = 0;
   function loadMods() {
@@ -121,11 +232,18 @@
       banner.textContent = "Loading indexed BAR widgets and community tweaks...";
     }
 
-    return fetch("/api/mods?" + params.toString(), { cache: "no-store" })
-      .then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      })
+    var promise = state.staticMode
+      ? loadStaticCatalog().then(queryStaticCatalog)
+      : fetch("api/mods?" + params.toString(), { cache: "no-store" })
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .catch(function () {
+            return loadStaticCatalog().then(queryStaticCatalog);
+          });
+
+    return promise
       .then(function (data) {
         if (reqId !== fetchCounter) return;
         state.loadingMods = false;
@@ -135,7 +253,15 @@
         state.filtered = Number(data.filtered) || 0;
         state.lastSync = data.lastSync || null;
         state.scheduler = data.scheduler || null;
-        if (banner) banner.hidden = true;
+        if (banner) {
+          if (state.staticMode) {
+            banner.hidden = false;
+            banner.className = "status-banner mods-status-banner";
+            banner.textContent = "Static snapshot mode — live GitHub sync and publishing require running locally with node server.js.";
+          } else {
+            banner.hidden = true;
+          }
+        }
         renderSummary();
         renderCategories();
         renderModsGrid();
@@ -163,7 +289,9 @@
     if (state.filtered !== state.total) {
       parts.push(state.filtered + " matching filter");
     }
-    if (state.lastSync && state.lastSync.finishedAt) {
+    if (state.staticMode) {
+      parts.push("Static Pages catalog");
+    } else if (state.lastSync && state.lastSync.finishedAt) {
       parts.push("Last GitHub sync: " + formatShortDate(state.lastSync.finishedAt));
     } else {
       parts.push("Scheduled GitHub sync active");
@@ -296,8 +424,7 @@
     }
 
     var dlLink = el("a", mod.bsetCommand ? "btn btn-subtle" : "btn primary", mod.bsetCommand ? "Download Lua" : "Download .lua");
-    dlLink.href = "/api/mods/" + encodeURIComponent(mod.id) + "/download";
-    dlLink.setAttribute("download", mod.filename || (mod.slug + ".lua"));
+    configureDownloadLink(dlLink, mod);
     dlLink.setAttribute("aria-label", "Download " + mod.name);
     actions.appendChild(dlLink);
 
@@ -425,104 +552,125 @@
   }
 
   /* ---------- Mod Detail Modal ---------- */
+  var detailRequestSeq = 0;
+
+  function renderModDetailDialog(dialog, mod, getInfo) {
+    state.activeModalMod = mod;
+
+    var kickerParts = [mod.category, sourceTypeLabel(mod.sourceType)];
+    if (mod.tweakKind) kickerParts.push(mod.tweakKind);
+    if (mod.version) kickerParts.push("v" + mod.version);
+    document.getElementById("modDialogKicker").textContent = kickerParts.join(" · ");
+    document.getElementById("modDialogTitle").textContent = mod.name;
+    document.getElementById("modDialogDesc").textContent = mod.description || mod.shortDescription || "No description provided.";
+
+    var dialogCoverWrap = document.getElementById("modDialogCoverWrap");
+    var dialogCoverImg = document.getElementById("modDialogCover");
+    if (dialogCoverImg && dialogCoverWrap) {
+      var dPrimary = mod.coverUrl || modsPure.getCategoryCoverUrl(mod.category);
+      var dFallback = mod.fallbackCoverUrl || modsPure.getCategoryCoverUrl(mod.category);
+      applySafeCoverImage(dialogCoverImg, dialogCoverWrap, dPrimary, dFallback, mod.name + " preview", mod.category || "BAR Mod");
+    }
+
+    var dl = document.getElementById("modDialogMeta");
+    dl.replaceChildren();
+    var pairs = [
+      ["Author", mod.author || "Unknown"],
+      ["Filename", mod.filename || mod.slug],
+      ["Updated", formatShortDate(mod.updatedAt || mod.dateLabel) || "—"]
+    ];
+    if (mod.license) pairs.push(["License", mod.license]);
+    if (getInfo && getInfo.layer !== undefined) pairs.push(["Widget Layer", String(getInfo.layer)]);
+    if (getInfo && getInfo.enabled !== undefined) pairs.push(["Default Enabled", getInfo.enabled ? "Yes" : "No"]);
+    if (mod.tags && mod.tags.length) pairs.push(["Tags", mod.tags.join(", ")]);
+
+    pairs.forEach(function (pair) {
+      var item = el("div", "mods-detail-item");
+      item.appendChild(el("dt", "", pair[0]));
+      item.appendChild(el("dd", "", pair[1]));
+      dl.appendChild(item);
+    });
+
+    var bsetWrap = document.getElementById("modDialogBsetWrap");
+    var bsetPre = document.getElementById("modDialogBset");
+    if (mod.bsetCommand) {
+      bsetWrap.hidden = false;
+      bsetPre.textContent = mod.bsetCommand;
+    } else {
+      bsetWrap.hidden = true;
+      bsetPre.textContent = "";
+    }
+
+    var kbWrap = document.getElementById("modDialogKeybindsWrap");
+    var kbList = document.getElementById("modDialogKeybinds");
+    kbList.replaceChildren();
+    if (Array.isArray(mod.keybindings) && mod.keybindings.length) {
+      kbWrap.hidden = false;
+      mod.keybindings.forEach(function (kb) {
+        var keys = Array.isArray(kb.defaultKeysets) ? kb.defaultKeysets.join(", ") : "";
+        kbList.appendChild(el("li", "", (kb.action || "action") + (keys ? " — " + keys : "")));
+      });
+    } else {
+      kbWrap.hidden = true;
+    }
+
+    document.getElementById("modDialogLua").textContent = mod.luaSource || "-- Lua source is fetched directly from GitHub on download or sync.";
+
+    var dlAnchor = document.getElementById("modDialogDownload");
+    configureDownloadLink(dlAnchor, mod);
+
+    var srcLink = document.getElementById("modDialogSourceLink");
+    var safeSrc = modsPure.sanitizeExternalUrl(mod.sourceUrl);
+    if (safeSrc) {
+      srcLink.href = safeSrc;
+      srcLink.hidden = false;
+    } else {
+      srcLink.hidden = true;
+    }
+
+    var discLink = document.getElementById("modDialogDiscordLink");
+    var safeDisc = modsPure.sanitizeExternalUrl(mod.discordUrl);
+    if (safeDisc) {
+      discLink.href = safeDisc;
+      discLink.hidden = false;
+    } else {
+      discLink.hidden = true;
+    }
+
+    if (typeof dialog.showModal === "function") {
+      if (!dialog.open) dialog.showModal();
+    } else if (!dialog.hasAttribute("open")) {
+      dialog.setAttribute("open", "");
+    }
+  }
+
   function openModDetail(modId) {
     var dialog = document.getElementById("modDetailDialog");
     if (!dialog) return;
-    fetch("/api/mods/" + encodeURIComponent(modId), { cache: "no-store" })
+    var seq = ++detailRequestSeq;
+
+    if (state.staticMode && state.staticCatalog && Array.isArray(state.staticCatalog.mods)) {
+      var found = state.staticCatalog.mods.find(function (m) { return m.id === modId; });
+      if (!found) {
+        showToast("Mod details unavailable in static catalog.");
+        return;
+      }
+      var parsed = found.luaSource && !found.tweakKind ? modsPure.parseWidgetGetInfo(found.luaSource) : null;
+      renderModDetailDialog(dialog, found, parsed ? parsed.info : null);
+      return;
+    }
+
+    fetch("api/mods/" + encodeURIComponent(modId), { cache: "no-store" })
       .then(function (res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json();
       })
       .then(function (data) {
-        var mod = data.mod;
-        var getInfo = data.getInfo || null;
-        state.activeModalMod = mod;
-
-        var kickerParts = [mod.category, sourceTypeLabel(mod.sourceType)];
-        if (mod.tweakKind) kickerParts.push(mod.tweakKind);
-        if (mod.version) kickerParts.push("v" + mod.version);
-        document.getElementById("modDialogKicker").textContent = kickerParts.join(" · ");
-        document.getElementById("modDialogTitle").textContent = mod.name;
-        document.getElementById("modDialogDesc").textContent = mod.description || mod.shortDescription || "No description provided.";
-
-        var dialogCoverWrap = document.getElementById("modDialogCoverWrap");
-        var dialogCoverImg = document.getElementById("modDialogCover");
-        if (dialogCoverImg && dialogCoverWrap) {
-          var dPrimary = mod.coverUrl || modsPure.getCategoryCoverUrl(mod.category);
-          var dFallback = mod.fallbackCoverUrl || modsPure.getCategoryCoverUrl(mod.category);
-          applySafeCoverImage(dialogCoverImg, dialogCoverWrap, dPrimary, dFallback, mod.name + " preview", mod.category || "BAR Mod");
-        }
-
-        var dl = document.getElementById("modDialogMeta");
-        dl.replaceChildren();
-        var pairs = [
-          ["Author", mod.author || "Unknown"],
-          ["Filename", mod.filename || mod.slug],
-          ["Updated", formatShortDate(mod.updatedAt || mod.dateLabel) || "—"]
-        ];
-        if (mod.license) pairs.push(["License", mod.license]);
-        if (getInfo && getInfo.layer !== undefined) pairs.push(["Widget Layer", String(getInfo.layer)]);
-        if (getInfo && getInfo.enabled !== undefined) pairs.push(["Default Enabled", getInfo.enabled ? "Yes" : "No"]);
-        if (mod.tags && mod.tags.length) pairs.push(["Tags", mod.tags.join(", ")]);
-
-        pairs.forEach(function (pair) {
-          var item = el("div", "mods-detail-item");
-          item.appendChild(el("dt", "", pair[0]));
-          item.appendChild(el("dd", "", pair[1]));
-          dl.appendChild(item);
-        });
-
-        var bsetWrap = document.getElementById("modDialogBsetWrap");
-        var bsetPre = document.getElementById("modDialogBset");
-        if (mod.bsetCommand) {
-          bsetWrap.hidden = false;
-          bsetPre.textContent = mod.bsetCommand;
-        } else {
-          bsetWrap.hidden = true;
-          bsetPre.textContent = "";
-        }
-
-        var kbWrap = document.getElementById("modDialogKeybindsWrap");
-        var kbList = document.getElementById("modDialogKeybinds");
-        kbList.replaceChildren();
-        if (Array.isArray(mod.keybindings) && mod.keybindings.length) {
-          kbWrap.hidden = false;
-          mod.keybindings.forEach(function (kb) {
-            var keys = Array.isArray(kb.defaultKeysets) ? kb.defaultKeysets.join(", ") : "";
-            kbList.appendChild(el("li", "", (kb.action || "action") + (keys ? " — " + keys : "")));
-          });
-        } else {
-          kbWrap.hidden = true;
-        }
-
-        document.getElementById("modDialogLua").textContent = mod.luaSource || "-- Lua source will be populated after GitHub sync.";
-
-        var dlAnchor = document.getElementById("modDialogDownload");
-        dlAnchor.href = "/api/mods/" + encodeURIComponent(mod.id) + "/download";
-        dlAnchor.setAttribute("download", mod.filename || (mod.slug + ".lua"));
-
-        var srcLink = document.getElementById("modDialogSourceLink");
-        var safeSrc = modsPure.sanitizeExternalUrl(mod.sourceUrl);
-        if (safeSrc) {
-          srcLink.href = safeSrc;
-          srcLink.hidden = false;
-        } else {
-          srcLink.hidden = true;
-        }
-
-        var discLink = document.getElementById("modDialogDiscordLink");
-        var safeDisc = modsPure.sanitizeExternalUrl(mod.discordUrl);
-        if (safeDisc) {
-          discLink.href = safeDisc;
-          discLink.hidden = false;
-        } else {
-          discLink.hidden = true;
-        }
-
-        if (typeof dialog.showModal === "function") dialog.showModal();
-        else dialog.setAttribute("open", "");
+        if (seq !== detailRequestSeq) return;
+        renderModDetailDialog(dialog, data.mod, data.getInfo || null);
       })
       .catch(function (err) {
+        if (seq !== detailRequestSeq) return;
         showToast("Could not load mod details: " + err.message);
       });
   }
@@ -620,11 +768,18 @@
       return;
     }
 
+    if (state.staticMode) {
+      feedback.hidden = false;
+      feedback.className = "mods-form-feedback is-error";
+      feedback.textContent = "Publishing tweaks requires the local server (node server.js). Validation above still works offline.";
+      return;
+    }
+
     var btn = document.getElementById("bsetPublishBtn");
     btn.disabled = true;
     btn.textContent = "Publishing...";
 
-    fetch("/api/mods/submit", {
+    fetch("api/mods/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -636,15 +791,17 @@
       })
     })
       .then(function (res) {
-        return res.json().then(function (data) { return { status: res.status, data: data }; });
+        return res.json()
+          .catch(function () { return { ok: false, error: "HTTP " + res.status }; })
+          .then(function (data) { return { ok: res.ok, status: res.status, data: data }; });
       })
       .then(function (result) {
         btn.disabled = false;
         btn.textContent = "Publish to Mod Browser";
-        if (!result.data.ok) {
+        if (!result.ok || !result.data || !result.data.ok) {
           feedback.hidden = false;
           feedback.className = "mods-form-feedback is-error";
-          feedback.textContent = result.data.error || "Submission rejected.";
+          feedback.textContent = (result.data && result.data.error) || ("Submission rejected (HTTP " + result.status + ").");
           return;
         }
         document.getElementById("bsetSubmitForm").reset();
@@ -669,11 +826,22 @@
 
   /* ---------- GitHub Sync & Configurable Sources ---------- */
   function loadSources() {
-    return fetch("/api/mods/sources", { cache: "no-store" })
-      .then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      })
+    var promise = state.staticMode
+      ? loadStaticCatalog().then(function (catalog) {
+          return { sources: catalog.sources || [], runs: catalog.runs || [], scheduler: null };
+        })
+      : fetch("api/mods/sources", { cache: "no-store" })
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .catch(function () {
+            return loadStaticCatalog().then(function (catalog) {
+              return { sources: catalog.sources || [], runs: catalog.runs || [], scheduler: null };
+            });
+          });
+
+    return promise
       .then(function (data) {
         state.sources = Array.isArray(data.sources) ? data.sources : [];
         state.runs = Array.isArray(data.runs) ? data.runs : [];
@@ -696,16 +864,20 @@
     if (countEl) countEl.textContent = String(enabledCount);
 
     var schedLine = document.getElementById("syncScheduleSummary");
-    if (schedLine && state.scheduler) {
-      var hrs = Math.round((state.scheduler.intervalMs || 21600000) / 3600000);
-      var parts = [
-        enabledCount + " enabled source" + (enabledCount === 1 ? "" : "s"),
-        "Schedule: every " + hrs + "h"
-      ];
-      if (state.scheduler.nextSyncAt) {
-        parts.push("Next run: " + new Date(state.scheduler.nextSyncAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    if (schedLine) {
+      if (state.staticMode) {
+        schedLine.textContent = enabledCount + " default source" + (enabledCount === 1 ? "" : "s") + " · Static Pages preview (run node server.js to sync or edit sources)";
+      } else if (state.scheduler) {
+        var hrs = Math.round((state.scheduler.intervalMs || 21600000) / 3600000);
+        var parts = [
+          enabledCount + " enabled source" + (enabledCount === 1 ? "" : "s"),
+          "Schedule: every " + hrs + "h"
+        ];
+        if (state.scheduler.nextSyncAt) {
+          parts.push("Next run: " + new Date(state.scheduler.nextSyncAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+        }
+        schedLine.textContent = parts.join(" · ");
       }
-      schedLine.textContent = parts.join(" · ");
     }
 
     var list = document.getElementById("sourcesList");
@@ -734,13 +906,35 @@
         var toggleInput = document.createElement("input");
         toggleInput.type = "checkbox";
         toggleInput.checked = src.enabled;
+        toggleInput.disabled = state.staticMode;
         toggleInput.setAttribute("aria-label", "Enable " + src.label);
         toggleInput.onchange = function () {
-          fetch("/api/mods/sources/" + encodeURIComponent(src.id), {
+          var nextEnabled = toggleInput.checked;
+          toggleInput.disabled = true;
+          fetch("api/mods/sources/" + encodeURIComponent(src.id), {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ enabled: toggleInput.checked })
-          }).then(function () { loadSources(); });
+            body: JSON.stringify({ enabled: nextEnabled })
+          })
+            .then(function (res) {
+              return res.json()
+                .catch(function () { return { ok: false, error: "HTTP " + res.status }; })
+                .then(function (payload) {
+                  if (!res.ok || !payload || !payload.ok) {
+                    throw new Error((payload && payload.error) || ("HTTP " + res.status));
+                  }
+                  return payload;
+                });
+            })
+            .then(function () {
+              loadSources();
+              loadMods();
+            })
+            .catch(function (err) {
+              toggleInput.checked = !nextEnabled;
+              toggleInput.disabled = false;
+              showToast("Could not update source: " + err.message);
+            });
         };
         toggleLabel.appendChild(toggleInput);
         toggleLabel.appendChild(el("span", "switch-track"));
@@ -750,17 +944,29 @@
         if (!src.isDefaultOfficial) {
           var removeBtn = el("button", "danger-ghost", "Remove");
           removeBtn.type = "button";
+          removeBtn.disabled = state.staticMode;
           removeBtn.setAttribute("aria-label", "Remove " + src.label);
           removeBtn.onclick = function () {
-            fetch("/api/mods/sources/" + encodeURIComponent(src.id), { method: "DELETE" })
-              .then(function (r) { return r.json(); })
+            removeBtn.disabled = true;
+            fetch("api/mods/sources/" + encodeURIComponent(src.id), { method: "DELETE" })
               .then(function (res) {
-                if (res.ok) {
-                  showToast("Removed source " + src.label + ".");
-                  loadSources();
-                } else {
-                  showToast(res.error || "Could not remove source.");
-                }
+                return res.json()
+                  .catch(function () { return { ok: false, error: "HTTP " + res.status }; })
+                  .then(function (payload) {
+                    if (!res.ok || !payload || !payload.ok) {
+                      throw new Error((payload && payload.error) || ("HTTP " + res.status));
+                    }
+                    return payload;
+                  });
+              })
+              .then(function () {
+                showToast("Removed source " + src.label + ".");
+                loadSources();
+                loadMods();
+              })
+              .catch(function (err) {
+                removeBtn.disabled = false;
+                showToast("Could not remove source: " + err.message);
               });
           };
           controls.appendChild(removeBtn);
@@ -775,7 +981,9 @@
     var runsHost = document.getElementById("syncRunsList");
     if (runsHost) {
       runsHost.replaceChildren();
-      if (!state.runs.length) {
+      if (state.staticMode) {
+        runsHost.appendChild(el("p", "mods-empty-note", "GitHub sync runs are available when running locally via node server.js."));
+      } else if (!state.runs.length) {
         runsHost.appendChild(el("p", "mods-empty-note", "No sync runs recorded yet. Click Sync Now to index GitHub sources immediately."));
       } else {
         state.runs.forEach(function (run) {
@@ -793,6 +1001,10 @@
   }
 
   function triggerGitHubSync() {
+    if (state.staticMode) {
+      showToast("Live GitHub sync requires running locally with node server.js.");
+      return;
+    }
     if (state.syncing) return;
     state.syncing = true;
     var heroBtn = document.getElementById("syncNowHeroBtn");
@@ -806,12 +1018,21 @@
       banner.textContent = "Syncing BAR-Widgets and community GitHub repos...";
     }
 
-    fetch("/api/mods/sync", {
+    fetch("api/mods/sync", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: "{}"
     })
-      .then(function (res) { return res.json(); })
+      .then(function (res) {
+        return res.json()
+          .catch(function () { return null; })
+          .then(function (data) {
+            if (!res.ok || !data) {
+              throw new Error((data && data.error) || ("HTTP " + res.status));
+            }
+            return data;
+          });
+      })
       .then(function (data) {
         state.syncing = false;
         if (heroBtn) { heroBtn.disabled = false; heroBtn.textContent = "Sync GitHub"; }
@@ -837,6 +1058,7 @@
           banner.className = "status-banner mods-status-banner is-error";
           banner.textContent = "Sync request failed: " + err.message;
         }
+        showToast("Sync request failed: " + err.message);
       });
   }
 
@@ -844,6 +1066,12 @@
     event.preventDefault();
     var errEl = document.getElementById("addSourceError");
     errEl.hidden = true;
+
+    if (state.staticMode) {
+      errEl.hidden = false;
+      errEl.textContent = "Adding GitHub sources requires running locally with node server.js.";
+      return;
+    }
 
     var spec = document.getElementById("sourceSpecInput").value.trim();
     var branch = document.getElementById("sourceBranchInput").value.trim();
@@ -856,20 +1084,24 @@
       return;
     }
 
-    fetch("/api/mods/sources", {
+    fetch("api/mods/sources", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: spec, branch: branch, label: label })
     })
-      .then(function (res) { return res.json(); })
-      .then(function (data) {
-        if (!data.ok) {
+      .then(function (res) {
+        return res.json()
+          .catch(function () { return { ok: false, error: "HTTP " + res.status }; })
+          .then(function (data) { return { ok: res.ok, status: res.status, data: data }; });
+      })
+      .then(function (result) {
+        if (!result.ok || !result.data || !result.data.ok) {
           errEl.hidden = false;
-          errEl.textContent = data.error || "Could not add GitHub source.";
+          errEl.textContent = (result.data && result.data.error) || ("Could not add GitHub source (HTTP " + result.status + ").");
           return;
         }
         document.getElementById("addSourceForm").reset();
-        showToast("Added " + data.source.label + " to sync sources.");
+        showToast("Added " + result.data.source.label + " to sync sources.");
         loadSources();
       })
       .catch(function (err) {
@@ -939,12 +1171,20 @@
 
     // Modal controls
     var dialog = document.getElementById("modDetailDialog");
-    document.getElementById("modDialogClose").addEventListener("click", function () {
-      if (typeof dialog.close === "function") dialog.close();
-      else dialog.removeAttribute("open");
-    });
+    function closeModDetail() {
+      detailRequestSeq++;
+      if (typeof dialog.close === "function") {
+        if (dialog.open) dialog.close();
+      } else {
+        dialog.removeAttribute("open");
+      }
+    }
+    document.getElementById("modDialogClose").addEventListener("click", closeModDetail);
     dialog.addEventListener("click", function (e) {
-      if (e.target === dialog && typeof dialog.close === "function") dialog.close();
+      if (e.target === dialog) closeModDetail();
+    });
+    dialog.addEventListener("cancel", function () {
+      detailRequestSeq++;
     });
     document.getElementById("modDialogCopyBset").addEventListener("click", function () {
       if (state.activeModalMod && state.activeModalMod.bsetCommand) {

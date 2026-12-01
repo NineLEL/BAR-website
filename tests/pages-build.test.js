@@ -34,7 +34,19 @@ test("Pages builder packages static assets and a deterministically ordered libra
   assert.equal(library.defs[0].chars, "return 'a'".length);
   assert.equal(library.defs[1].enabled, false);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(output, "library.json"), "utf8")), library);
+  const modsCatalog = JSON.parse(fs.readFileSync(path.join(output, "mods.json"), "utf8"));
+  assert.equal(modsCatalog.staticMode, true);
+  assert.ok(Array.isArray(modsCatalog.mods) && modsCatalog.mods.length >= 6);
+  assert.ok(Array.isArray(modsCatalog.sources) && modsCatalog.sources.length >= 1);
+  for (const mod of modsCatalog.mods) {
+    assert.match(mod.fallbackCoverUrl, /^src\/assets\/images\/mod_cover_.*\.jpg$/);
+    assert.equal(mod.coverUrl.startsWith("/"), false, "coverUrl must not be root-relative: " + mod.coverUrl);
+    if (mod.sourceType === "bar-widgets") {
+      assert.equal(mod.luaSource, "");
+      assert.equal(mod.hasLuaSource, false);
+    }
+  }
   assert.equal(fs.readFileSync(path.join(output, "index.html"), "utf8"), "index.html");
-  assert.deepEqual(fs.readdirSync(output).sort(), SITE_FILES.concat(["library.json"]).sort());
+  assert.deepEqual(fs.readdirSync(output).sort(), SITE_FILES.concat(["library.json", "mods.json"]).sort());
   assert.equal(fs.existsSync(path.join(output, ".env")), false);
 });

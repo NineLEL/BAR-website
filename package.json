@@ -5,7 +5,7 @@
   "type": "commonjs",
   "description": "BAR Tweak Packer — zero-dependency Node.js test suite",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.5.0"
   },
   "scripts": {
     "start": "node server.js",

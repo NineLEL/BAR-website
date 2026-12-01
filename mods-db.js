@@ -7,9 +7,9 @@
  *  - sync_runs: scheduled & manual GitHub sync audit log
  * All queries use parameterized prepared statements.
  */
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const { DatabaseSync } = require("node:sqlite");
 const pure = require("./app-pure");
 const modsPure = require("./mods-pure");
 
@@ -83,22 +83,7 @@ const SEED_MODS = [
     date_label: "2026-07-12",
     tweak_kind: "",
     bset_command: "",
-    lua_source: [
-      "function widget:GetInfo()",
-      "  return {",
-      '    name      = "Pipette Build",',
-      '    desc      = "Copy a blueprint of the unit/building under the mouse cursor. Default keybind shift-q.",',
-      '    author    = "Errrrrrr",',
-      '    date      = "May 20, 2023",',
-      '    license   = "GNU GPL, v2 or later",',
-      '    version   = "1.0",',
-      "    layer     = 0,",
-      "    enabled   = true,",
-      "    handler   = true",
-      "  }",
-      "end",
-      "-- Full live Lua is refreshed automatically from beyond-all-reason/BAR-Widgets on sync."
-    ].join("\n"),
+    lua_source: "",
     download_url: "https://raw.githubusercontent.com/beyond-all-reason/BAR-Widgets/main/Widgets/community/cmd_pipette_build/cmd_pipette_build.lua",
     source_url: "https://github.com/beyond-all-reason/BAR-Widgets/tree/main/Widgets/community/cmd_pipette_build",
     discord_url: "https://discord.com/channels/549281623154229250/1114221140928368780",
@@ -123,20 +108,7 @@ const SEED_MODS = [
     date_label: "2026-06-18",
     tweak_kind: "",
     bset_command: "",
-    lua_source: [
-      "function widget:GetInfo()",
-      "  return {",
-      '    name    = "Factory Queue",',
-      '    desc    = "Displays active build queues across your factories in a compact HUD panel.",',
-      '    author  = "BAR Community",',
-      '    date    = "2026-06-18",',
-      '    license = "GNU GPL, v2 or later",',
-      '    version = "1.2",',
-      "    layer   = 0,",
-      "    enabled = true",
-      "  }",
-      "end"
-    ].join("\n"),
+    lua_source: "",
     download_url: "https://raw.githubusercontent.com/beyond-all-reason/BAR-Widgets/main/Widgets/community/gui_factory_queue/gui_factory_queue.lua",
     source_url: "https://github.com/beyond-all-reason/BAR-Widgets/tree/main/Widgets/community/gui_factory_queue",
     discord_url: "",
@@ -161,20 +133,7 @@ const SEED_MODS = [
     date_label: "2026-05-24",
     tweak_kind: "",
     bset_command: "",
-    lua_source: [
-      "function widget:GetInfo()",
-      "  return {",
-      '    name    = "Ping Wheel",',
-      '    desc    = "Radial tactical ping wheel for fast teammate map callouts.",',
-      '    author  = "BAR Community",',
-      '    date    = "2026-05-24",',
-      '    license = "GNU GPL, v2 or later",',
-      '    version = "1.4",',
-      "    layer   = 0,",
-      "    enabled = true",
-      "  }",
-      "end"
-    ].join("\n"),
+    lua_source: "",
     download_url: "https://raw.githubusercontent.com/beyond-all-reason/BAR-Widgets/main/Widgets/community/gui_ping_wheel/gui_ping_wheel.lua",
     source_url: "https://github.com/beyond-all-reason/BAR-Widgets/tree/main/Widgets/community/gui_ping_wheel",
     discord_url: "",
@@ -199,20 +158,7 @@ const SEED_MODS = [
     date_label: "2026-04-30",
     tweak_kind: "",
     bset_command: "",
-    lua_source: [
-      "function widget:GetInfo()",
-      "  return {",
-      '    name    = "Energy Conversion Meter",',
-      '    desc    = "Shows live energy converter utilization and excess energy headroom.",',
-      '    author  = "BAR Community",',
-      '    date    = "2026-04-30",',
-      '    license = "GNU GPL, v2 or later",',
-      '    version = "1.1",',
-      "    layer   = 0,",
-      "    enabled = true",
-      "  }",
-      "end"
-    ].join("\n"),
+    lua_source: "",
     download_url: "https://raw.githubusercontent.com/beyond-all-reason/BAR-Widgets/main/Widgets/community/gui_energy_conversion_meter/gui_energy_conversion_meter.lua",
     source_url: "https://github.com/beyond-all-reason/BAR-Widgets/tree/main/Widgets/community/gui_energy_conversion_meter",
     discord_url: "",
@@ -237,20 +183,7 @@ const SEED_MODS = [
     date_label: "2026-04-12",
     tweak_kind: "",
     bset_command: "",
-    lua_source: [
-      "function widget:GetInfo()",
-      "  return {",
-      '    name    = "Unit Subgroup Cycle",',
-      '    desc    = "Cycle through unit subgroups inside your current selection.",',
-      '    author  = "BAR Community",',
-      '    date    = "2026-04-12",',
-      '    license = "GNU GPL, v2 or later",',
-      '    version = "1.0",',
-      "    layer   = 0,",
-      "    enabled = true",
-      "  }",
-      "end"
-    ].join("\n"),
+    lua_source: "",
     download_url: "https://raw.githubusercontent.com/beyond-all-reason/BAR-Widgets/main/Widgets/community/unit_subgroup_cycle/unit_subgroup_cycle.lua",
     source_url: "https://github.com/beyond-all-reason/BAR-Widgets/tree/main/Widgets/community/unit_subgroup_cycle",
     discord_url: "",
@@ -275,20 +208,7 @@ const SEED_MODS = [
     date_label: "2026-03-29",
     tweak_kind: "",
     bset_command: "",
-    lua_source: [
-      "function widget:GetInfo()",
-      "  return {",
-      '    name    = "Auto FPS Boost",',
-      '    desc    = "Dynamically lowers heavy particle and shader settings when FPS drops in late-game fights.",',
-      '    author  = "BAR Community",',
-      '    date    = "2026-03-29",',
-      '    license = "GNU GPL, v2 or later",',
-      '    version = "1.3",',
-      "    layer   = 0,",
-      "    enabled = true",
-      "  }",
-      "end"
-    ].join("\n"),
+    lua_source: "",
     download_url: "https://raw.githubusercontent.com/beyond-all-reason/BAR-Widgets/main/Widgets/community/gui_auto_fps_boost/gui_auto_fps_boost.lua",
     source_url: "https://github.com/beyond-all-reason/BAR-Widgets/tree/main/Widgets/community/gui_auto_fps_boost",
     discord_url: "",
@@ -356,7 +276,108 @@ function safeJsonParse(raw, fallback) {
   try { return JSON.parse(raw); } catch (e) { return fallback; }
 }
 
+function hydrateModRow(row, includeSource) {
+  if (!row) return null;
+  const category = modsPure.normalizeCategoryName(row.category) || modsPure.inferModCategory({
+    slug: row.slug,
+    sourceType: row.source_type,
+    name: row.name,
+    description: row.description,
+    tweakKind: row.tweak_kind,
+    filename: row.filename
+  });
+  const customCover = modsPure.sanitizeImageUrl(row.cover_url);
+  const fallbackCover = modsPure.getCategoryCoverUrl(category);
+  const hasLua = Object.prototype.hasOwnProperty.call(row, "has_lua_source")
+    ? Boolean(row.has_lua_source)
+    : Boolean(row.lua_source && row.lua_source.length > 0);
+  const obj = {
+    id: row.id,
+    slug: row.slug,
+    sourceId: row.source_id,
+    sourceType: row.source_type,
+    name: row.name,
+    description: row.description,
+    shortDescription: modsPure.summarizeModDescription({
+      name: row.name,
+      description: row.description,
+      category: category,
+      author: row.author,
+      filename: row.filename
+    }, 125),
+    author: row.author,
+    category: category,
+    version: row.version,
+    license: row.license,
+    dateLabel: row.date_label,
+    tweakKind: row.tweak_kind || null,
+    bsetCommand: row.bset_command || "",
+    downloadUrl: modsPure.sanitizeExternalUrl(row.download_url),
+    sourceUrl: modsPure.sanitizeExternalUrl(row.source_url),
+    discordUrl: modsPure.sanitizeExternalUrl(row.discord_url),
+    coverUrl: customCover || fallbackCover,
+    fallbackCoverUrl: fallbackCover,
+    hasCustomCover: Boolean(customCover),
+    filename: row.filename,
+    fileSize: Number(row.file_size) || 0,
+    keybindings: safeJsonParse(row.keybindings_json, []),
+    tags: safeJsonParse(row.tags_json, []),
+    updatedAt: row.updated_at,
+    indexedAt: row.indexed_at || row.updated_at,
+    hasLuaSource: hasLua
+  };
+  if (includeSource) obj.luaSource = row.lua_source || "";
+  return obj;
+}
+
+function buildStaticModsCatalog() {
+  const mods = SEED_MODS
+    .map((m) => hydrateModRow(m, true))
+    .sort((a, b) => (b.updatedAt < a.updatedAt ? -1 : b.updatedAt > a.updatedAt ? 1 : a.name.localeCompare(b.name)));
+
+  const categoryCounts = Object.create(null);
+  for (const c of modsPure.MOD_CATEGORIES) categoryCounts[c] = 0;
+  const sourceTypeCounts = Object.create(null);
+  const sourceModCounts = Object.create(null);
+  for (const m of mods) {
+    categoryCounts[m.category] = (categoryCounts[m.category] || 0) + 1;
+    sourceTypeCounts[m.sourceType] = (sourceTypeCounts[m.sourceType] || 0) + 1;
+    if (m.sourceId) sourceModCounts[m.sourceId] = (sourceModCounts[m.sourceId] || 0) + 1;
+  }
+
+  const sources = DEFAULT_SOURCES.map((s) => ({
+    id: s.id,
+    kind: s.kind,
+    label: s.label,
+    owner: s.owner,
+    repo: s.repo,
+    branch: s.branch,
+    pathPrefix: s.path_prefix,
+    gistId: s.gist_id,
+    enabled: Boolean(s.enabled),
+    lastSyncedAt: "",
+    lastError: "",
+    modsCount: sourceModCounts[s.id] || 0,
+    createdAt: "",
+    isDefaultOfficial: s.id === "src-bar-widgets-official"
+  }));
+
+  return {
+    staticMode: true,
+    mods: mods,
+    total: mods.length,
+    filtered: mods.length,
+    categories: modsPure.MOD_CATEGORIES.map((c) => ({ name: c, count: categoryCounts[c] || 0 })),
+    sourceTypeCounts: sourceTypeCounts,
+    enabledSourcesCount: sources.filter((s) => s.enabled).length,
+    sources: sources,
+    runs: [],
+    lastSync: null
+  };
+}
+
 function createModsDb(dbPath) {
+  const { DatabaseSync } = require("node:sqlite");
   const dir = path.dirname(dbPath);
   fs.mkdirSync(dir, { recursive: true });
   const db = new DatabaseSync(dbPath);
@@ -425,8 +446,14 @@ function createModsDb(dbPath) {
 
   const nowIso = () => new Date().toISOString();
 
-  const insertSourceStmt = db.prepare(`
+  const seedSourceStmt = db.prepare(`
     INSERT OR IGNORE INTO mod_sources
+      (id, kind, label, owner, repo, branch, path_prefix, gist_id, enabled, last_synced_at, last_error, mods_count, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', 0, ?)
+  `);
+
+  const insertSourceStmt = db.prepare(`
+    INSERT INTO mod_sources
       (id, kind, label, owner, repo, branch, path_prefix, gist_id, enabled, last_synced_at, last_error, mods_count, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', 0, ?)
   `);
@@ -469,7 +496,7 @@ function createModsDb(dbPath) {
     const sourceCount = db.prepare("SELECT COUNT(*) AS cnt FROM mod_sources").get().cnt;
     if (sourceCount === 0) {
       for (const s of DEFAULT_SOURCES) {
-        insertSourceStmt.run(s.id, s.kind, s.label, s.owner, s.repo, s.branch, s.path_prefix, s.gist_id, s.enabled, ts);
+        seedSourceStmt.run(s.id, s.kind, s.label, s.owner, s.repo, s.branch, s.path_prefix, s.gist_id, s.enabled, ts);
       }
     }
     const modCount = db.prepare("SELECT COUNT(*) AS cnt FROM mods").get().cnt;
@@ -516,59 +543,21 @@ function createModsDb(dbPath) {
   }
 
   function hydrateMod(row, includeSource) {
-    if (!row) return null;
-    const category = modsPure.normalizeCategoryName(row.category) || modsPure.inferModCategory({
-      slug: row.slug,
-      sourceType: row.source_type,
-      name: row.name,
-      description: row.description,
-      tweakKind: row.tweak_kind,
-      filename: row.filename
-    });
-    const customCover = modsPure.sanitizeImageUrl(row.cover_url);
-    const fallbackCover = modsPure.getCategoryCoverUrl(category);
-    const obj = {
-      id: row.id,
-      slug: row.slug,
-      sourceId: row.source_id,
-      sourceType: row.source_type,
-      name: row.name,
-      description: row.description,
-      shortDescription: modsPure.summarizeModDescription({
-        name: row.name,
-        description: row.description,
-        category: category,
-        author: row.author,
-        filename: row.filename
-      }, 125),
-      author: row.author,
-      category: category,
-      version: row.version,
-      license: row.license,
-      dateLabel: row.date_label,
-      tweakKind: row.tweak_kind || null,
-      bsetCommand: row.bset_command || "",
-      downloadUrl: modsPure.sanitizeExternalUrl(row.download_url),
-      sourceUrl: modsPure.sanitizeExternalUrl(row.source_url),
-      discordUrl: modsPure.sanitizeExternalUrl(row.discord_url),
-      coverUrl: customCover || fallbackCover,
-      fallbackCoverUrl: fallbackCover,
-      hasCustomCover: Boolean(customCover),
-      filename: row.filename,
-      fileSize: Number(row.file_size) || 0,
-      keybindings: safeJsonParse(row.keybindings_json, []),
-      tags: safeJsonParse(row.tags_json, []),
-      updatedAt: row.updated_at,
-      indexedAt: row.indexed_at,
-      hasLuaSource: Boolean(row.lua_source && row.lua_source.length > 0)
-    };
-    if (includeSource) obj.luaSource = row.lua_source || "";
-    return obj;
+    return hydrateModRow(row, includeSource);
   }
+
+  const VISIBLE_SOURCE_SQL = "(source_id = '' OR EXISTS (SELECT 1 FROM mod_sources s WHERE s.id = mods.source_id AND s.enabled = 1))";
+  const LIST_MOD_COLUMNS = [
+    "id", "slug", "source_id", "source_type", "name", "description", "author", "category",
+    "version", "license", "date_label", "tweak_kind", "bset_command",
+    "download_url", "source_url", "discord_url", "cover_url", "filename", "file_size",
+    "keybindings_json", "tags_json", "updated_at", "indexed_at",
+    "(length(lua_source) > 0) AS has_lua_source"
+  ].join(", ");
 
   function listMods(filters) {
     filters = filters || {};
-    const where = [];
+    const where = [VISIBLE_SOURCE_SQL];
     const params = [];
 
     const q = String(filters.q || "").trim();
@@ -596,12 +585,12 @@ function createModsDb(dbPath) {
       author: "author COLLATE NOCASE ASC, name COLLATE NOCASE ASC"
     };
     const orderBy = sortMap[filters.sort] || sortMap.updated;
-    const whereSql = where.length ? "WHERE " + where.join(" AND ") : "";
+    const whereSql = "WHERE " + where.join(" AND ");
 
-    const rows = db.prepare(`SELECT * FROM mods ${whereSql} ORDER BY ${orderBy}`).all(...params);
-    const catRows = db.prepare("SELECT category, COUNT(*) AS count FROM mods GROUP BY category").all();
-    const totalCount = db.prepare("SELECT COUNT(*) AS count FROM mods").get().count;
-    const sourceRows = db.prepare("SELECT source_type, COUNT(*) AS count FROM mods GROUP BY source_type").all();
+    const rows = db.prepare(`SELECT ${LIST_MOD_COLUMNS} FROM mods ${whereSql} ORDER BY ${orderBy}`).all(...params);
+    const catRows = db.prepare(`SELECT category, COUNT(*) AS count FROM mods WHERE ${VISIBLE_SOURCE_SQL} GROUP BY category`).all();
+    const totalCount = db.prepare(`SELECT COUNT(*) AS count FROM mods WHERE ${VISIBLE_SOURCE_SQL}`).get().count;
+    const sourceRows = db.prepare(`SELECT source_type, COUNT(*) AS count FROM mods WHERE ${VISIBLE_SOURCE_SQL} GROUP BY source_type`).all();
 
     const categoryCounts = Object.create(null);
     for (const c of modsPure.MOD_CATEGORIES) categoryCounts[c] = 0;
@@ -670,7 +659,7 @@ function createModsDb(dbPath) {
       modsPure.sanitizeExternalUrl(mod.downloadUrl ?? mod.download_url ?? ""),
       modsPure.sanitizeExternalUrl(mod.sourceUrl ?? mod.source_url ?? ""),
       modsPure.sanitizeExternalUrl(mod.discordUrl ?? mod.discord_url ?? ""),
-      modsPure.sanitizeExternalUrl(mod.coverUrl ?? mod.cover_url ?? ""),
+      modsPure.sanitizeImageUrl(mod.coverUrl ?? mod.cover_url ?? ""),
       modsPure.sanitizeDownloadFilename(mod.filename || mod.slug || "mod", ".lua"),
       fileSize,
       JSON.stringify(Array.isArray(mod.keybindings) ? mod.keybindings : []),
@@ -772,7 +761,7 @@ function createModsDb(dbPath) {
     }
 
     const idSlug = (s.kind === "github-gist" ? "gist-" + s.gist_id.slice(0, 12) : (s.owner + "-" + s.repo).toLowerCase().replace(/[^a-z0-9-]+/g, "-"));
-    const id = "src-" + idSlug + "-" + Date.now().toString(36).slice(-4);
+    const id = "src-" + idSlug + "-" + crypto.randomBytes(4).toString("hex");
     const ts = nowIso();
     insertSourceStmt.run(id, s.kind, s.label, s.owner, s.repo, s.branch, s.path_prefix, s.gist_id, 1, ts);
     return { ok: true, source: getSourceById(id) };
@@ -788,9 +777,43 @@ function createModsDb(dbPath) {
     if (id === "src-bar-widgets-official") {
       return { ok: false, error: "The official beyond-all-reason/BAR-Widgets source cannot be deleted (disable it instead)." };
     }
-    const info = db.prepare("DELETE FROM mod_sources WHERE id = ?").run(String(id || ""));
-    if (!info.changes) return { ok: false, error: "Source not found." };
+    const targetId = String(id || "");
+    db.exec("BEGIN");
+    try {
+      const info = db.prepare("DELETE FROM mod_sources WHERE id = ?").run(targetId);
+      if (!info.changes) {
+        db.exec("ROLLBACK");
+        return { ok: false, error: "Source not found." };
+      }
+      db.prepare("DELETE FROM mods WHERE source_id = ?").run(targetId);
+      db.exec("COMMIT");
+    } catch (err) {
+      try { db.exec("ROLLBACK"); } catch (ignored) {}
+      throw err;
+    }
     return { ok: true };
+  }
+
+  function pruneSourceMods(sourceId, keptIds) {
+    const sid = String(sourceId || "");
+    if (!sid) return 0;
+    const ids = Array.from(new Set(Array.isArray(keptIds) ? keptIds.map((v) => String(v)) : []));
+    let deleted = 0;
+    db.exec("BEGIN");
+    try {
+      if (ids.length === 0) {
+        deleted = db.prepare("DELETE FROM mods WHERE source_id = ?").run(sid).changes || 0;
+      } else {
+        const placeholders = ids.map(() => "?").join(", ");
+        deleted = db.prepare(`DELETE FROM mods WHERE source_id = ? AND id NOT IN (${placeholders})`).run(sid, ...ids).changes || 0;
+      }
+      refreshSourceCounts();
+      db.exec("COMMIT");
+    } catch (err) {
+      try { db.exec("ROLLBACK"); } catch (ignored) {}
+      throw err;
+    }
+    return deleted;
   }
 
   function updateSourceSyncStatus(id, lastError) {
@@ -846,6 +869,7 @@ function createModsDb(dbPath) {
     addSource: addSource,
     setSourceEnabled: setSourceEnabled,
     removeSource: removeSource,
+    pruneSourceMods: pruneSourceMods,
     updateSourceSyncStatus: updateSourceSyncStatus,
     refreshSourceCounts: refreshSourceCounts,
     recordSyncRun: recordSyncRun,
@@ -854,4 +878,4 @@ function createModsDb(dbPath) {
   };
 }
 
-module.exports = { createModsDb, DEFAULT_SOURCES, SEED_MODS };
+module.exports = { createModsDb, buildStaticModsCatalog, DEFAULT_SOURCES, SEED_MODS };

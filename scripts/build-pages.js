@@ -3,6 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const { KINDS, SITE_FILES, scanLuaFiles, readHiddenSet } = require("../server");
+const { buildStaticModsCatalog } = require("../mods-db");
 
 function buildPages(root, outputDir) {
   const tweaksDir = path.join(root, "tweaks");
@@ -33,6 +34,7 @@ function buildPages(root, outputDir) {
     }
   }
   fs.writeFileSync(path.join(outputDir, "library.json"), JSON.stringify(library) + "\n");
+  fs.writeFileSync(path.join(outputDir, "mods.json"), JSON.stringify(buildStaticModsCatalog()) + "\n");
   return library;
 }
 

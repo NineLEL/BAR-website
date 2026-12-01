@@ -32,20 +32,53 @@ function buildGitHubHeaders(isApi) {
   return headers;
 }
 
-async function safeGitHubFetch(url, options, fetchFn) {
-  const parsed = new URL(url);
+const MAX_REDIRECTS = 5;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+function getHeaderValue(headers, name) {
+  if (!headers) return "";
+  if (typeof headers.get === "function") return headers.get(name) || "";
+  const lower = name.toLowerCase();
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === lower) return String(headers[key] || "");
+  }
+  return "";
+}
+
+function assertAllowedGitHubUrl(rawUrl) {
+  const parsed = new URL(rawUrl);
   if (parsed.protocol !== "https:" || !ALLOWED_FETCH_HOSTS.has(parsed.hostname.toLowerCase())) {
     throw new Error("Blocked outbound request to non-GitHub host: " + parsed.hostname);
   }
+  return parsed;
+}
+
+async function safeGitHubFetch(url, options, fetchFn) {
+  let current = assertAllowedGitHubUrl(url);
   const fn = fetchFn || globalThis.fetch;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), (options && options.timeoutMs) || 12000);
   try {
-    const res = await fn(parsed.toString(), {
-      headers: buildGitHubHeaders(parsed.hostname.toLowerCase() === "api.github.com"),
-      signal: controller.signal
-    });
-    return res;
+    for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
+      const res = await fn(current.toString(), {
+        headers: buildGitHubHeaders(current.hostname.toLowerCase() === "api.github.com"),
+        redirect: "manual",
+        signal: controller.signal
+      });
+      if (REDIRECT_STATUSES.has(res.status)) {
+        if (hops >= MAX_REDIRECTS) {
+          throw new Error("Too many redirects while fetching GitHub resource.");
+        }
+        const location = getHeaderValue(res.headers, "location");
+        if (!location) {
+          throw new Error("Redirect response missing Location header.");
+        }
+        current = assertAllowedGitHubUrl(new URL(location, current).toString());
+        continue;
+      }
+      return res;
+    }
+    throw new Error("Too many redirects while fetching GitHub resource.");
   } finally {
     clearTimeout(timeout);
   }
@@ -178,6 +211,7 @@ async function syncBarWidgetsSource(db, source, options) {
 
   const manifestPaths = filteredBlobs.filter((b) => path.posix.basename(b.path).toLowerCase() === "manifest.json").map((b) => b.path);
   const blobSet = new Set(blobs.map((b) => b.path));
+  const keptIds = [];
   let indexed = 0;
 
   for (const mfPath of manifestPaths.slice(0, MAX_FILES_PER_REPO)) {
@@ -249,8 +283,9 @@ async function syncBarWidgetsSource(db, source, options) {
         ...(Array.isArray(rec.keybindings) && rec.keybindings.length ? ["keybindings"] : [])
       ]);
 
+      const modId = "bar-widgets:" + widgetId.toLowerCase();
       db.upsertMod({
-        id: "bar-widgets:" + widgetId.toLowerCase(),
+        id: modId,
         slug: widgetId,
         sourceId: source.id,
         sourceType: "bar-widgets",
@@ -272,10 +307,14 @@ async function syncBarWidgetsSource(db, source, options) {
         tags: tags,
         updatedAt: updatedAt
       });
+      keptIds.push(modId);
       indexed++;
     }
   }
 
+  if (typeof db.pruneSourceMods === "function") {
+    db.pruneSourceMods(source.id, keptIds);
+  }
   return indexed;
 }
 
@@ -300,6 +339,8 @@ async function syncGitHubRepoSource(db, source, options) {
     .filter((b) => !/(?:^|\/)(?:tests?|spec|libs?|includes?)\//i.test(b.path))
     .slice(0, MAX_FILES_PER_REPO);
 
+  const manifestCache = new Map();
+  const keptIds = [];
   let indexed = 0;
   for (const blob of luaBlobs) {
     const rawUrl = rawGitHubUrl(source.owner, source.repo, branch, blob.path);
@@ -316,11 +357,16 @@ async function syncGitHubRepoSource(db, source, options) {
     const dir = path.posix.dirname(blob.path);
     let manifest = null;
     if (manifestByDir.has(dir)) {
-      try {
-        const mfRes = await safeGitHubFetch(rawGitHubUrl(source.owner, source.repo, branch, manifestByDir.get(dir)), {}, fetchFn);
-        if (mfRes.ok) manifest = await mfRes.json();
-      } catch (e) {
-        manifest = null;
+      if (manifestCache.has(dir)) {
+        manifest = manifestCache.get(dir);
+      } else {
+        try {
+          const mfRes = await safeGitHubFetch(rawGitHubUrl(source.owner, source.repo, branch, manifestByDir.get(dir)), {}, fetchFn);
+          if (mfRes.ok) manifest = await mfRes.json();
+        } catch (e) {
+          manifest = null;
+        }
+        manifestCache.set(dir, manifest);
       }
     }
 
@@ -343,8 +389,9 @@ async function syncGitHubRepoSource(db, source, options) {
     const coverPath = findCoverImagePath(blobs, dir, slug);
     const coverUrl = coverPath ? rawGitHubUrl(source.owner, source.repo, branch, coverPath) : modsPure.sanitizeImageUrl(manifest && (manifest.cover_url || manifest.image));
 
+    const modId = "repo:" + source.owner.toLowerCase() + "/" + source.repo.toLowerCase() + ":" + blob.path.toLowerCase();
     db.upsertMod({
-      id: "repo:" + source.owner.toLowerCase() + "/" + source.repo.toLowerCase() + ":" + blob.path.toLowerCase(),
+      id: modId,
       slug: slug,
       sourceId: source.id,
       sourceType: "github-repo",
@@ -366,9 +413,13 @@ async function syncGitHubRepoSource(db, source, options) {
       tags: tags,
       updatedAt: updatedAt
     });
+    keptIds.push(modId);
     indexed++;
   }
 
+  if (typeof db.pruneSourceMods === "function") {
+    db.pruneSourceMods(source.id, keptIds);
+  }
   return indexed;
 }
 
@@ -384,6 +435,7 @@ async function syncGitHubGistSource(db, source, options) {
     throw new Error("Invalid GitHub Gist payload.");
   }
 
+  const keptIds = [];
   let indexed = 0;
   const gistOwner = (gist.owner && gist.owner.login) || source.owner || "Gist Author";
   const gistUpdated = String(gist.updated_at || gist.created_at || new Date().toISOString());
@@ -405,8 +457,9 @@ async function syncGitHubGistSource(db, source, options) {
     const author = String(info.author || gistOwner).trim();
     const prefixTag = slug.includes("_") ? slug.split("_")[0] : "";
 
+    const modId = "gist:" + source.gistId.toLowerCase() + ":" + fileObj.filename.toLowerCase();
     db.upsertMod({
-      id: "gist:" + source.gistId.toLowerCase() + ":" + fileObj.filename.toLowerCase(),
+      id: modId,
       slug: slug,
       sourceId: source.id,
       sourceType: "github-gist",
@@ -428,9 +481,13 @@ async function syncGitHubGistSource(db, source, options) {
       tags: normalizeTags(["gist", prefixTag, gistOwner]),
       updatedAt: gistUpdated
     });
+    keptIds.push(modId);
     indexed++;
   }
 
+  if (typeof db.pruneSourceMods === "function") {
+    db.pruneSourceMods(source.id, keptIds);
+  }
   return indexed;
 }
 
@@ -492,19 +549,38 @@ function createSyncScheduler(db, options) {
   options = options || {};
   const rawInterval = parseInt(options.intervalMs || process.env.BAR_MODS_SYNC_INTERVAL_MS || "", 10);
   const intervalMs = Number.isFinite(rawInterval) && rawInterval >= 60000 ? rawInterval : DEFAULT_SYNC_INTERVAL_MS;
-  let runningPromise = null;
+  let tailPromise = Promise.resolve();
+  let lastQueuedPromise = null;
+  let lastQueuedKey = null;
+  let pendingCount = 0;
   let timer = null;
   let initialTimer = null;
   let nextSyncAt = null;
 
-  async function runNow(runOptions) {
-    if (runningPromise) return runningPromise;
-    runningPromise = syncAllSources(db, Object.assign({ fetchFn: options.fetchFn }, runOptions || {}))
+  function runNow(runOptions) {
+    const opts = runOptions || {};
+    const requestedKey = opts.sourceId ? "source:" + String(opts.sourceId) : "*";
+    if (pendingCount > 0 && lastQueuedPromise && lastQueuedKey === requestedKey) {
+      return lastQueuedPromise;
+    }
+
+    pendingCount++;
+    const runPromise = tailPromise
+      .catch(() => {})
+      .then(() => syncAllSources(db, Object.assign({ fetchFn: options.fetchFn }, opts)))
       .finally(() => {
-        runningPromise = null;
-        if (timer) nextSyncAt = new Date(Date.now() + intervalMs).toISOString();
+        pendingCount = Math.max(0, pendingCount - 1);
+        if (pendingCount === 0) {
+          lastQueuedPromise = null;
+          lastQueuedKey = null;
+          if (timer) nextSyncAt = new Date(Date.now() + intervalMs).toISOString();
+        }
       });
-    return runningPromise;
+
+    tailPromise = runPromise;
+    lastQueuedPromise = runPromise;
+    lastQueuedKey = requestedKey;
+    return runPromise;
   }
 
   function start(startOptions) {
@@ -532,7 +608,7 @@ function createSyncScheduler(db, options) {
 
   function getStatus() {
     return {
-      isSyncing: Boolean(runningPromise),
+      isSyncing: pendingCount > 0,
       intervalMs: intervalMs,
       scheduled: Boolean(timer),
       nextSyncAt: nextSyncAt

@@ -14,7 +14,6 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const modsPure = require("./mods-pure");
-const { createModsDb } = require("./mods-db");
 const { createSyncScheduler, safeGitHubFetch } = require("./mods-sync");
 
 const KINDS = ["defs", "units"];
@@ -193,7 +192,7 @@ const MIME = {
 const MOD_COVER_ASSETS = Array.from(new Set(Object.values(modsPure.CATEGORY_COVER_URLS || {}).map(function (p) {
   return String(p || "").replace(/^\/+/, "");
 }).filter(Boolean)));
-const STATIC_FILES = new Set(SITE_FILES.concat(["library.json"], MOD_COVER_ASSETS));
+const STATIC_FILES = new Set(SITE_FILES.concat(["library.json", "mods.json"], MOD_COVER_ASSETS));
 function serveStatic(root, res, urlPath) {
   let rel;
   try {
@@ -412,11 +411,12 @@ function createRequestHandler(config, library, modsContext) {
           if (!content && mod.downloadUrl) {
             try {
               const upstream = await safeGitHubFetch(mod.downloadUrl, {}, modsContext.fetchFn);
-              if (upstream.ok) {
-                content = await upstream.text();
+              if (!upstream.ok) {
+                res.writeHead(502); res.end("upstream file fetch failed"); return;
               }
+              content = await upstream.text();
             } catch (e) {
-              // Fall through to 502 below
+              res.writeHead(502); res.end("upstream file fetch failed"); return;
             }
           }
           if (!content) {
@@ -469,7 +469,10 @@ function createServer(options) {
   let modsScheduler = null;
 
   function getDb() {
-    if (!modsDb) modsDb = createModsDb(config.modsDbFile);
+    if (!modsDb) {
+      const { createModsDb } = require("./mods-db");
+      modsDb = createModsDb(config.modsDbFile);
+    }
     return modsDb;
   }
   function getScheduler() {
@@ -543,7 +546,7 @@ if (require.main === module) {
         "  " + terminalStyle("◆ BAR TWEAK PACKER", "1;33"),
         "  " + terminalStyle("────────────────────────────────────", "90"),
         "  " + terminalStyle("●", "32") + " " + terminalStyle("READY", "1;32") + "  " + terminalStyle(url, "36"),
-        "  " + terminalStyle("Mod Browser", "90") + " " + terminalStyle(url + "/mods", "36"),
+        "  " + terminalStyle("Mod Browser", "90") + " " + terminalStyle(url + "/mods.html", "36"),
         "  " + terminalStyle("Library", "90") + "     " + libraryPath,
         "  " + terminalStyle("GitHub Sync", "90") + " Scheduled every " + Math.round(scheduler.getStatus().intervalMs / 3600000) + "h",
         "  " + terminalStyle("Stop", "90") + "        Press Ctrl+C",
