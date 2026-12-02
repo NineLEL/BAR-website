@@ -1,6 +1,81 @@
 -- RaptorX registration precedes siege and hardening packs alphabetically.
 -- BAR applies tweakunits BEFORE these clones exist: register their squads here.
+-- Uses NuttyB/NuttyL spawn control: scaledMax caps, queenAnger timing,
+-- gametype-aware pveSquad, and NuttyLLateValues metalcost preservation.
 do
+  local spring = Spring
+  local modOptions = spring and spring.GetModOptions and spring.GetModOptions() or {}
+  local utils = (BAR and BAR.Utilities) or (spring and spring.Utilities)
+  local gametype = utils and utils.Gametype
+  local isRaptors = not gametype or gametype.IsRaptors()
+  local isScavengers = gametype and gametype.IsScavengers() or false
+  local playerCountScale = 1
+  if (isRaptors or isScavengers) and spring and spring.GetTeamList then
+    playerCountScale = (#spring.GetTeamList() - 2) / 12
+  end
+  local spawnCountMult = tonumber(modOptions.raptor_spawncountmult) or 3
+  local totalSpawnScale = playerCountScale * (spawnCountMult / 3)
+  local function scaledMax(base)
+    return math.max(1, math.ceil(base * totalSpawnScale))
+  end
+  local mqStart, mqLast = 70, 125
+  local mqTimeMult = math.max(1, tonumber(modOptions.raptor_queentimemult) or 1.3)
+  local mqFactor = (mqTimeMult * mqLast / 1.3 - mqStart) / (mqLast - mqStart)
+  local function queenAnger(anger)
+    if anger <= mqStart then return anger end
+    return math.floor(mqStart + (anger - mqStart) * mqFactor)
+  end
+  local mqNumQueens = tonumber(modOptions.raptor_queen_count) or 1
+  local maxAscendants = math.max(2, scaledMax(math.floor((21 * mqNumQueens + 36) / 19)))
+  local matriarch = UnitDefs.raptor_matriarch_basic
+  local mCp = matriarch and matriarch.customparams
+  local baseHealth = (mCp and tonumber(mCp.raptorx_base_health))
+    or (matriarch and tonumber(matriarch.health))
+    or 60000
+  local hpMult = baseHealth / 60000
+  local hpCostScale = hpMult > 1.3 and (hpMult / 1.3) or 1
+  local prefix = isRaptors and "raptor" or "scav"
+  local function applySquad(cp, minAnger, maxAnger, behavior, rarity, amount, weight, distance, chance)
+    for _, old in ipairs({"raptor", "scav"}) do
+      cp[old .. "customsquad"] = nil
+      cp[old .. "squadforceair"], cp[old .. "squadforcesurface"] = nil, nil
+    end
+    cp[prefix .. "customsquad"] = "1"
+    cp[prefix .. "squadunitsamount"] = amount or 1
+    cp[prefix .. "squadminanger"] = minAnger
+    cp[prefix .. "squadmaxanger"] = maxAnger
+    cp[prefix .. "squadweight"] = weight or 5
+    cp[prefix .. "squadrarity"] = rarity or "basic"
+    cp[prefix .. "squadbehavior"] = behavior
+    cp[prefix .. "squadbehaviordistance"] = distance or 500
+    cp[prefix .. "squadbehaviorchance"] = chance or 0.75
+  end
+  local late = NuttyLLateValues
+  if not late then
+    late = { unitDefs = UnitDefs or {}, rules = {}, values = {} }
+    NuttyLLateValues = late
+    if spring and spring.GetModOptions then
+      local getModOptions = spring.GetModOptions
+      spring.GetModOptions = function(...)
+        local defs = UnitDefs or late.unitDefs
+        for _, rule in ipairs(late.rules) do
+          for unitName, unitDef in pairs(defs) do
+            rule(unitName, unitDef)
+          end
+        end
+        for unitName, values in pairs(late.values) do
+          local unitDef = defs[unitName]
+          if unitDef then
+            for key, value in pairs(values) do
+              unitDef[key] = value
+            end
+          end
+        end
+        return getModOptions(...)
+      end
+    end
+  end
+  late.unitDefs = UnitDefs or late.unitDefs
   local function copy(v)
     if type(v) ~= "table" then return v end
     local out = {}
@@ -34,34 +109,34 @@ do
     {"raptor_land_spiker_basic_t2_v1","raptorx_clusterrain","Cluster Rain",1.15,.82,.80,.98},
     {"raptor_allterrain_arty_emp_t2_v1","raptorx_disruptionmortar","Disruption Mortar",1.18,.80,.80,.98},
   }
-  -- Behavior, min/max anger, amount, base weight, distance, rarity. The base
-  -- values mirror units/raptorx; clone registration doubles the selection weight.
+  -- Behavior, min/max anger, amount, base weight, distance, rarity, maxAlive (nil = uncapped), fixedBaseCost (nil = unmultiplied hp * 0.5).
+  -- Max anger 1000 keeps endgame squads active across long queen fights; bounded early windows stretch with queenAnger.
   local squads = {
     raptorx_earlycrusher = {"berserk",24,75,2,28,1150,"basic"},
-    raptorx_midravager = {"berserk",42,150,6,100,1600,"special"},
-    raptorx_latebehemoth = {"berserk",55,150,5,95,2100,"special"},
+    raptorx_midravager = {"berserk",42,1000,6,100,1600,"special",12},
+    raptorx_latebehemoth = {"berserk",55,1000,5,95,2100,"special",8},
     raptorx_earlytalon = {"raider",24,85,2,30,1500,"basic"},
-    raptorx_midfirewing = {"raider",42,150,5,95,1900,"special"},
-    raptorx_lateskyreaper = {"raider",55,150,3,85,2300,"special"},
+    raptorx_midfirewing = {"raider",42,1000,5,95,1900,"special",12},
+    raptorx_lateskyreaper = {"raider",55,1000,3,85,2300,"special",8},
     raptorx_ironfang = {"berserk",28,85,4,30,1050,"basic"},
     raptorx_dreadrunner = {"raider",25,95,5,32,1200,"basic"},
     raptorx_burnmaw = {"berserk",35,105,12,100,1100,"basic"},
-    raptorx_razorclaw = {"raider",35,150,12,95,1250,"basic"},
-    raptorx_stormmaw = {"raider",50,150,7,90,1500,"special"},
-    raptorx_bonecrusher = {"berserk",55,150,6,70,1800,"special"},
-    raptorx_broodlord = {"berserk",65,150,4,75,1900,"special"},
-    raptorx_acidstorm = {"artillery",60,150,2,50,2300,"special"},
-    raptorx_skyscourge = {"raider",55,150,3,55,2000,"special"},
-    raptorx_nestguardian = {"healer",55,150,2,60,1400,"special"},
-    raptorx_matriarch_prime = {"berserk",75,150,1,25,2400,"special"},
-    raptorx_overmatriarch = {"berserk",75,150,2,40,2300,"special"},
-    raptorx_elderqueen = {"berserk",85,150,1,25,2700,"special"},
-    raptorx_apex_colossus = {"berserk",90,150,1,16,2800,"special"},
-    raptorx_spectre_overlord = {"raider",100,150,1,12,3000,"special"},
-    raptorx_queen_ascendant = {"berserk",100,150,1,8,3200,"special"},
-    raptorx_siegehowler = {"artillery",55,150,2,65,7800,"special"},
-    raptorx_clusterrain = {"artillery",60,150,3,70,6400,"special"},
-    raptorx_disruptionmortar = {"artillery",65,150,2,60,5400,"special"},
+    raptorx_razorclaw = {"raider",35,1000,12,95,1250,"basic"},
+    raptorx_stormmaw = {"raider",50,1000,7,90,1500,"special",12},
+    raptorx_bonecrusher = {"berserk",55,1000,6,70,1800,"special",12},
+    raptorx_broodlord = {"berserk",65,1000,4,75,1900,"special",8},
+    raptorx_acidstorm = {"artillery",60,1000,2,50,2300,"special",8},
+    raptorx_skyscourge = {"raider",55,1000,3,55,2000,"special",12},
+    raptorx_nestguardian = {"healer",55,1000,2,60,1400,"special",8},
+    raptorx_matriarch_prime = {"berserk",75,1000,1,25,2400,"special",4,36000},
+    raptorx_overmatriarch = {"berserk",75,1000,2,40,2300,"special",4,45000},
+    raptorx_elderqueen = {"berserk",85,1000,1,25,2700,"special",3,60000},
+    raptorx_apex_colossus = {"berserk",90,1000,1,16,2800,"special",2,75000},
+    raptorx_spectre_overlord = {"raider",100,1000,1,12,3000,"special",2,75000},
+    raptorx_queen_ascendant = {"berserk",100,1000,1,8,3200,"special","queen",90000},
+    raptorx_siegehowler = {"artillery",55,1000,2,65,7800,"special",6},
+    raptorx_clusterrain = {"artillery",60,1000,3,70,6400,"special",6},
+    raptorx_disruptionmortar = {"artillery",65,1000,2,60,5400,"special",6},
   }
   local languages = { "en", "de", "fr", "es", "it", "ru", "zh", "cs", "hr", "lt" }
   for _, s in ipairs(specs) do
@@ -69,6 +144,7 @@ do
     if source and not UnitDefs[s[2]] then
       local unit = copy(source)
       unit.unitname, unit.name = s[2], s[3]
+      unit.icontype = unit.icontype or s[1]
       unit.description = "???"
       local hp = tonumber(unit.health) or tonumber(unit.maxdamage) or 1
       unit.health, unit.maxdamage = hp * s[4], hp * s[4]
@@ -86,16 +162,28 @@ do
         end
       end
       local q = squads[s[2]]
+      if q[8] == "queen" then
+        unit.maxthisunit = maxAscendants
+      elseif q[8] then
+        unit.maxthisunit = scaledMax(q[8])
+      else
+        unit.maxthisunit = nil
+      end
+      local baseCost = q[9] or math.min(90000, (unit.health / hpMult) * 0.5)
+      local cost = math.floor(baseCost * hpCostScale)
+      unit.metalcost = cost
+      late.values[s[2]] = { metalcost = cost }
       unit.customparams = unit.customparams or {}
       local cp = unit.customparams
+      cp.israptor = true
+      cp.raptorx_ultra_hardened, cp.raptorx_squadweight_adjusted, cp.raptorx_base_health = nil, nil, nil
       for _, lang in ipairs(languages) do
         cp["i18n_" .. lang .. "_humanname"] = s[3]
         cp["i18n_" .. lang .. "_tooltip"] = unit.description
       end
-      cp.raptorcustomsquad, cp.raptorsquadbehaviorchance = "1", 1
-      cp.raptorsquadbehavior, cp.raptorsquadminanger, cp.raptorsquadmaxanger = q[1], q[2], q[3]
-      cp.raptorsquadunitsamount, cp.raptorsquadweight = q[4], q[5] * 2
-      cp.raptorsquadbehaviordistance, cp.raptorsquadrarity = q[6], q[7]
+      local minA = queenAnger(q[2])
+      local maxA = q[3] >= 1000 and 1000 or math.max(minA + 1, queenAnger(q[3]))
+      applySquad(cp, minA, maxA, q[1], q[7], q[4], q[5] * 2, q[6], 0.75)
       UnitDefs[s[2]] = unit
     end
   end

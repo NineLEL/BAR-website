@@ -19,25 +19,26 @@ do
         u.customparams = u.customparams or {}
         local customUnit = name:sub(1, 8) == "raptorx_"
         local squadData = u.customparams
-        local squadMinimumAnger = tonumber(squadData.raptorsquadminanger)
+        local sqPrefix = squadData.raptorcustomsquad and "raptor" or (squadData.scavcustomsquad and "scav")
+        local squadMinimumAnger = sqPrefix and tonumber(squadData[sqPrefix .. "squadminanger"])
         local minimumAnger = squadMinimumAnger or 0
         local angerTier = math.min(10, math.floor(minimumAnger / 10))
         local angerScale = customUnit and (1.07 ^ angerTier) or 1
         local damageAngerScale = customUnit and (1.02 ^ angerTier) or 1
         -- BAR uses squad size as a spawn cap; keep solo encounters at one.
-        if squadData.raptorcustomsquad and not squadData.raptorx_squadweight_adjusted then
-          local weight = tonumber(squadData.raptorsquadweight)
+        if sqPrefix and not squadData.raptorx_squadweight_adjusted then
+          local weight = tonumber(squadData[sqPrefix .. "squadweight"])
           if weight then
             local bias = customUnit and 1.40 or 0.80
             if minimumAnger < 25 then
               bias = customUnit and 0.90 or 1.00
             end
-            squadData.raptorsquadweight = math.max(1, math.floor(weight * bias + 0.5))
+            squadData[sqPrefix .. "squadweight"] = math.max(1, math.floor(weight * bias + 0.5))
           end
-          local amount = tonumber(squadData.raptorsquadunitsamount)
+          local amount = tonumber(squadData[sqPrefix .. "squadunitsamount"])
           if amount and amount > 1 then
             local sizeMultiplier = u.canfly and 1.25 or 1.35
-            squadData.raptorsquadunitsamount = math.floor(amount * sizeMultiplier + 0.5)
+            squadData[sqPrefix .. "squadunitsamount"] = math.floor(amount * sizeMultiplier + 0.5)
           end
           squadData.raptorx_squadweight_adjusted = 1
         end
@@ -64,6 +65,9 @@ do
             hp, damage, reload, speed, floor = hp * 1.06, damage * 0.95, reload * 1.00, speed * 1.00, floor * 1.06
           end
           local health = tonumber(u.health) or tonumber(u.maxdamage) or 1
+          if not u.customparams.raptorx_base_health then
+            u.customparams.raptorx_base_health = health
+          end
           u.health = math.max(health * hp, floor) * angerScale
           u.maxdamage = u.health
           local regen = early and 0 or math.min(12000, u.health * 0.0005)

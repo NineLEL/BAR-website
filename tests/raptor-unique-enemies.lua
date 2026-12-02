@@ -121,4 +121,29 @@ end
 UnitDefs = {}
 assert(loadfile(pack))()
 assert(next(UnitDefs) == nil, "missing bases were registered")
+
+-- NuttyB/NuttyL control: scaledMax, queenAnger, gametype prefix, matriarch-relative HP, NuttyLLateValues.
+NuttyLLateValues = nil
+local teams = {}
+for i = 1, 18 do teams[i] = i - 1 end -- 18 teams (16 players + AI + Gaia -> scale 16/12)
+BAR = { Utilities = { Gametype = { IsRaptors = function() return false end, IsScavengers = function() return true end } } }
+Spring = {
+  GetModOptions = function() return { raptor_spawncountmult = 3, raptor_queentimemult = 2.0 } end,
+  GetTeamList = function() return teams end,
+}
+UnitDefs = { raptor_matriarch_basic = { health = 120000 } }
+for _, b in ipairs(bases) do UnitDefs[b] = fixture(b) end
+assert(loadfile(pack))()
+local uLance = UnitDefs.raptorx_voidlance_piercer
+local uApex = UnitDefs.raptorx_chronovore_apex
+assert(uLance.health == 5600 and uApex.health == 72000, "expected 2x matriarch-relative HP")
+assert(uLance.maxthisunit == 14 and uApex.maxthisunit == 6, "expected 16-player scaledMax caps")
+assert(uLance.customparams.scavcustomsquad == "1" and uLance.customparams.raptorcustomsquad == nil)
+assert(uLance.customparams.scavsquadminanger == 45 and uApex.customparams.scavsquadminanger == 103, "expected queenAnger stretch")
+uLance.metalcost, uLance.mincloakdistance, uLance.autoheal = 999999, 100, 0
+uApex.metalcost = 999999
+Spring.GetModOptions()
+assert(uLance.metalcost == math.floor(1400 * (2 / 1.3)) and uLance.mincloakdistance == 200 and uLance.autoheal > 0)
+assert(uApex.metalcost == math.floor(15000 * (2 / 1.3)))
+Spring, BAR, NuttyLLateValues = nil, nil, nil
 print("unique enemies runtime checks passed")

@@ -95,4 +95,53 @@ assert(UnitDefs.raptorx_miniboss_ironhide == nil, "incompatible base was registe
 UnitDefs = {raptor_matriarch_basic = fixture("basic"), raptorx_miniboss_ironhide = {sentinel = true}}
 assert(loadfile(pack))()
 assert(UnitDefs.raptorx_miniboss_ironhide.sentinel, "existing definition overwritten")
+
+-- NuttyB/NuttyL control: scaledMax, queenAnger, Scavengers fallback, matriarch-relative HP, NuttyLLateValues.
+NuttyLLateValues = nil
+local teams = {}
+for i = 1, 8 do teams[i] = i - 1 end -- 6 players + AI + Gaia => playerCountScale = 0.5
+local modOpts = { raptor_spawncountmult = 6, raptor_queentimemult = 2.0 } -- totalSpawnScale = 0.5 * 2 = 1.0
+BAR = { Utilities = { Gametype = { IsRaptors = function() return false end, IsScavengers = function() return true end } } }
+Spring = {
+  GetModOptions = function() return modOpts end,
+  GetTeamList = function() return teams end,
+}
+UnitDefs = {}
+for _, kind in ipairs(kinds) do
+  local f = fixture(kind)
+  f.health = 120000 -- 2x Raptor HP multiplier
+  UnitDefs["raptor_matriarch_" .. kind] = f
+end
+assert(loadfile(pack))()
+local sIron = UnitDefs.raptorx_miniboss_ironhide
+local sCinder = UnitDefs.raptorx_miniboss_cindermaw
+local sVeil = UnitDefs.raptorx_miniboss_veilfang
+assert(sIron.health == 240000, "expected 2x matriarch-relative HP")
+assert(sIron.maxthisunit == 4 and sCinder.maxthisunit == 3, "expected scaledMax alive caps")
+assert(sIron.customparams.scavcustomsquad == "1" and sIron.customparams.raptorcustomsquad == nil, "expected scav prefix")
+assert(sIron.customparams.scavsquadminanger == 50, "pre-70 anger should stay fixed")
+assert(sCinder.customparams.scavsquadminanger == 92 and sVeil.customparams.scavsquadminanger == 114, "post-70 anger should stretch with queenTimeMult")
+-- Simulate BAR raptor_unitdefs_post overwriting metalcost, autoheal, and mincloakdistance, then ModOptions_Post calling Spring.GetModOptions().
+sIron.metalcost, sIron.autoheal = sIron.health * 0.5, 0
+sVeil.metalcost, sVeil.mincloakdistance = sVeil.health * 0.5, 100
+Spring.GetModOptions()
+assert(sIron.metalcost == math.floor(36000 * (2 / 1.3)), "NuttyLLateValues should restore ironhide metalcost")
+assert(sIron.autoheal == 450, "NuttyLLateValues should restore ironhide autoheal")
+assert(sVeil.mincloakdistance == 250, "NuttyLLateValues should restore veilfang mincloakdistance")
+-- Legacy Spring.Utilities.Gametype fallback + smaller team scaling (2 players, default spawn mult -> cap 1).
+BAR = nil
+NuttyLLateValues = nil
+teams = { 0, 1, 2, 3 } -- 2 players + AI + Gaia => 2/12
+modOpts = { raptor_spawncountmult = 3, raptor_queentimemult = 1.3 }
+Spring = {
+  GetModOptions = function() return modOpts end,
+  GetTeamList = function() return teams end,
+  Utilities = { Gametype = { IsRaptors = function() return true end, IsScavengers = function() return false end } },
+}
+UnitDefs = {}
+for _, kind in ipairs(kinds) do UnitDefs["raptor_matriarch_" .. kind] = fixture(kind) end
+assert(loadfile(pack))()
+assert(UnitDefs.raptorx_miniboss_ironhide.maxthisunit == 1, "2-player game should scale cap down to 1")
+assert(UnitDefs.raptorx_miniboss_ironhide.customparams.raptorcustomsquad == "1")
+Spring, BAR, NuttyLLateValues = nil, nil, nil
 print("mini-boss runtime checks passed")

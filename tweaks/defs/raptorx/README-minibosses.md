@@ -5,19 +5,21 @@ and copy the generated lobby commands. The pack is enabled by default and works
 without the other RaptorX packs. Use a **Raptors** game: these are enemy wave
 squads, not player-buildable units or replacements for the final queen.
 
-| Boss | Anger unlock | HP | Signature skills |
-| --- | ---: | ---: | --- |
-| Ironhide Juggernaut | 50% | 120,000 | Repulsor claws, three-shot shockwave volley, 450 HP/s regeneration |
-| Miremaw Plague Matriarch | 60% | 140,000 | Five-shot siege volley; 150-radius acid pools last 15 seconds; corrosive defensive spikes |
-| Stormlock Tyrant | 70% | 170,000 | Six-shot lightning bursts, three-shot 260-AoE EMP volley; 6-second paralysis; EMP death explosion |
-| Cindermaw Incinerator | 80% | 195,000 | Ten-shot breath volley; 100-radius burning ground lasts 7 seconds |
-| Veilfang Stalker | 90% | 115,000 | Free moving cloak, radar stealth, fast movement, 2,500-damage claw strike; 250-distance proximity reveal |
+| Boss | Anger unlock | Base HP | Cap (12P / 3x) | Base metalcost | Signature skills |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Ironhide Juggernaut | 50% | 120,000 | 4 | 36,000 | Repulsor claws, three-shot shockwave volley, 450 HP/s regeneration |
+| Miremaw Plague Matriarch | 60% | 140,000 | 4 | 40,000 | Five-shot siege volley; 150-radius acid pools last 15 seconds; corrosive defensive spikes |
+| Stormlock Tyrant | 70%† | 170,000 | 3 | 45,000 | Six-shot lightning bursts, three-shot 260-AoE EMP volley; 6-second paralysis; EMP death explosion |
+| Cindermaw Incinerator | 80%† | 195,000 | 3 | 50,000 | Ten-shot breath volley; 100-radius burning ground lasts 7 seconds |
+| Veilfang Stalker | 90%† | 115,000 | 4 | 36,000 | Free moving cloak, radar stealth, fast movement, 2,500-damage claw strike; 250-distance proximity reveal |
 
-Each registers its own `raptorcustomsquad = "1"` metadata in tweakdefs (clones do
-not exist when tweakunits runs). Squads are special-rarity, weight 6, one unit
-per selected squad, and eligible until 150% anger. Selection is random, not a
-guaranteed scheduled spawn; multiple squads can coexist. No global boss limit
-or custom decision-tree AI is claimed.
+Each boss follows NuttyB/NuttyL custom unit control:
+
+- **Gametype-aware squads**: checks `BAR.Utilities.Gametype` (falling back to `Spring.Utilities.Gametype`) and registers `raptorcustomsquad = "1"` in Raptors or `scavcustomsquad = "1"` in Scavengers (special rarity, weight 6, 1 unit per squad, eligible through 1000% anger).
+- **Scaled alive caps**: sets `maxthisunit = scaledMax(base)` using player count `(#Spring.GetTeamList() - 2) / 12` and `raptor_spawncountmult / 3` (minimum 1).
+- **Queen-time anger scaling (†)**: unlocks above 70% stretch with `raptor_queentimemult` (default 1.3).
+- **Matriarch-relative HP**: scales base HP from `raptor_matriarch_basic.health / 60000` (using pre-hardening health if Ultra Nightmare hardening loads first) so NuttyB/NuttyL Raptor HP multipliers apply cleanly.
+- **Late value preservation**: shares NuttyL's `NuttyLLateValues` `Spring.GetModOptions` wrapper so controlled `metalcost` (plus Ironhide's `autoheal = 450` and Veilfang's `mincloakdistance = 250`) survive BAR's post-tweak `raptor_unitdefs_post.lua` pass.
 
 Native miniqueen models and `Raptors/raptor_miniqueen.cob` are retained. Slots
 1 and 5 target ground; slots 2–4 retain their native defensive roles. Fire is

@@ -77,4 +77,37 @@ local health, damage = howler.health, siege.damage.default
 harden()
 assert(howler.health == health and siege.damage.default == damage)
 assert(howler.customparams.raptorsquadunitsamount == 3 and howler.customparams.raptorsquadweight == 182)
+assert(earlyCustom.maxthisunit == nil and howler.maxthisunit == 6 and apex.maxthisunit == 2)
+
+-- NuttyB/NuttyL control on custom-unit-core: scaledMax, queen-count cap, queenAnger, Scavengers, NuttyLLateValues.
+NuttyLLateValues = nil
+local teams = {}
+for i = 1, 14 do teams[i] = i - 1 end -- 12 players + AI + Gaia => scale 1.0
+BAR = { Utilities = { Gametype = { IsRaptors = function() return false end, IsScavengers = function() return true end } } }
+Spring = {
+  GetModOptions = function() return { raptor_spawncountmult = 3, raptor_queentimemult = 2.0, raptor_queen_count = 10 } end,
+  GetTeamList = function() return teams end,
+}
+UnitDefs = {
+  raptor_matriarch_basic = fixture(120000, false),
+  raptor_queen_veryhard = fixture(1875000, false),
+  raptor_allterrain_assault_basic_t4_v2 = fixture(24000, false),
+  raptor_land_assault_basic_t2_v1 = fixture(11200, false),
+}
+assert(loadfile(packDir .. "/raptorx-custom-unit-core.lua"))()
+local asc = UnitDefs.raptorx_queen_ascendant
+local col = UnitDefs.raptorx_apex_colossus
+local crush = UnitDefs.raptorx_earlycrusher
+assert(asc.maxthisunit == 12, "queen_ascendant cap should scale with raptor_queen_count")
+assert(col.maxthisunit == 2 and crush.maxthisunit == nil)
+assert(asc.customparams.scavcustomsquad == "1" and asc.customparams.raptorcustomsquad == nil)
+assert(asc.customparams.scavsquadminanger == 136 and col.customparams.scavsquadminanger == 114)
+assert(crush.customparams.scavsquadminanger == 24 and crush.customparams.scavsquadmaxanger == 81)
+asc.metalcost = 9999999
+Spring.GetModOptions()
+assert(asc.metalcost == math.floor(90000 * (2 / 1.3)), "NuttyLLateValues should preserve boss metalcost")
+-- Hardening also works on scavcustomsquad units.
+assert(loadfile(packDir .. "/raptorx-unit-hardening.lua"))()
+assert(col.customparams.raptorx_ultra_hardened == 1 and col.customparams.scavsquadweight == 45)
+Spring, BAR, NuttyLLateValues = nil, nil, nil
 print("RaptorX balance runtime checks passed")
