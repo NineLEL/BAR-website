@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<title>Lua Tweaks — BAR Tweak Packer</title>
+<link rel="icon" type="image/svg+xml" href="bar-logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400..600&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script defer src="https://code.iconify.design/iconify-icon/2.3.0/iconify-icon.min.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<div class="topbar-wrap">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">
+        <img class="bar-brand-logo" src="bar-logo.svg" alt="Beyond All Reason" width="52" height="22">
+        <span class="brand-title">Packer</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a class="site-nav-link" href="index.html">
+          <iconify-icon icon="lucide:layout-grid" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Packer</span>
+        </a>
+        <a class="site-nav-link" href="mods.html">
+          <iconify-icon icon="lucide:box" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Mods</span>
+        </a>
+        <a class="site-nav-link" href="guide.html">
+          <iconify-icon icon="lucide:circle-play" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Start</span>
+        </a>
+        <a class="site-nav-link" href="guide-library.html">
+          <iconify-icon icon="lucide:folder" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Library</span>
+        </a>
+        <a class="site-nav-link active" href="guide-writing.html" aria-current="page">
+          <iconify-icon icon="lucide:code" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Lua</span>
+        </a>
+        <a class="site-nav-link" href="guide-troubleshooting.html">
+          <iconify-icon icon="lucide:circle-help" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>FAQ</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+</div>
+
+<main id="main-content" tabindex="-1">
+  <div class="guide-shell">
+    <aside class="guide-sidebar" aria-label="Guide pages">
+      <h2 class="guide-sidebar-title">Guides</h2>
+      <nav class="guide-menu">
+        <a href="guide.html">1. Start</a>
+        <a href="guide-library.html">2. Library</a>
+        <a class="active" href="guide-writing.html" aria-current="page">3. Lua Tweaks</a>
+        <a href="guide-troubleshooting.html">4. FAQ</a>
+      </nav>
+      <a class="guide-back-btn" href="index.html">Open Packer</a>
+    </aside>
+
+    <article class="guide-article">
+      <div class="guide-article-inner">
+        <h1><code>tweakdefs</code> vs <code>tweakunits</code></h1>
+        <p class="guide-lead">Use unit tables for static stats and Lua scripts for loops or unit cloning.</p>
+
+        <h2>Compare</h2>
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead>
+              <tr>
+                <th></th>
+                <th><code>tweakunits</code></th>
+                <th><code>tweakdefs</code></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Format</strong></td>
+                <td>Unit table (<code>{ armpw = { ... } }</code>)</td>
+                <td>Lua script with <code>UnitDefs</code></td>
+              </tr>
+              <tr>
+                <td><strong>Use for</strong></td>
+                <td>Unit cost, HP, speed, build limit</td>
+                <td>Loops, conditions, cloning units</td>
+              </tr>
+              <tr>
+                <td><strong>Runs</strong></td>
+                <td><strong>1st</strong> (merged into <code>UnitDefs</code>)</td>
+                <td><strong>2nd</strong> (after <code>tweakunits</code>)</td>
+              </tr>
+              <tr>
+                <td><strong>Auto-pack</strong></td>
+                <td>Merges &amp; splits large tables safely</td>
+                <td>Joins scripts without breaking slots</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2><code>tweakunits</code> example</h2>
+        <pre class="guide-code-block">{
+  armpw = { metalcost = 10, energycost = 10 },
+  corak = { metalcost = 10, energycost = 10 },
+}</pre>
+
+        <div class="guide-callout is-warn">
+          <iconify-icon class="guide-callout-icon" icon="lucide:triangle-alert" width="18" height="18" aria-hidden="true"></iconify-icon>
+          <p><strong>Plain keys only:</strong> Use direct unit names (<code>armpw = { ... }</code>). Duplicate keys or computed keys (<code>[var]</code>) block packing so stats are never dropped silently.</p>
+        </div>
+
+        <h2><code>tweakdefs</code> example</h2>
+        <pre class="guide-code-block">for name, ud in pairs(UnitDefs) do
+  local tech = ud.customparams and ud.customparams.techlevel or 1
+  if tech &gt;= 2 then
+    ud.metalcost = (ud.metalcost or 0) * 2
+  end
+end</pre>
+
+        <h2>Shortcuts</h2>
+        <ul>
+          <li><strong>Load example:</strong> Inserts a working starter snippet.</li>
+          <li><strong>Prettify:</strong> Indents cramped single-line Lua.</li>
+          <li><strong>Ctrl+Enter / Cmd+Enter:</strong> Runs <strong>Pack</strong> on the active tab.</li>
+        </ul>
+
+        <div class="guide-pager">
+          <a class="guide-pager-link" href="guide-library.html">
+            <span class="guide-pager-dir">&larr; Previous</span>
+            <span class="guide-pager-title">2. Library</span>
+          </a>
+          <a class="guide-pager-link" href="guide-troubleshooting.html">
+            <span class="guide-pager-dir">Next &rarr;</span>
+            <span class="guide-pager-title">4. FAQ</span>
+          </a>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <footer>
+    <div class="footer-brand">
+      <img class="footer-bar-logo" src="bar-logo.svg" alt="BAR" width="44" height="19">
+      <p class="footer-note"><code>tweakunits</code> &rarr; <code>tweakdefs</code> (0&ndash;29)</p>
+    </div>
+    <div class="footer-links">
+      <a href="index.html">Packer</a>
+      <a href="mods.html">Mods</a>
+      <a href="guide.html">Start</a>
+      <a href="guide-library.html">Library</a>
+      <a href="guide-writing.html">Lua</a>
+      <a href="guide-troubleshooting.html">FAQ</a>
+    </div>
+  </footer>
+</main>
+<script defer src="router.js"></script>
+</body>
+</html>

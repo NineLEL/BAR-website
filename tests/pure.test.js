@@ -224,3 +224,75 @@ describe("chunk planning and autoPack", () => {
     g2.packed.forEach((src, i) => assert.ok(pure.buildCommand("tweakunits", i, src).cmd.length <= 1000));
   });
 });
+
+describe("modoptions & lobby command helpers", () => {
+  const sampleCatalog = {
+    sections: [{ key: "options_experimental", name: "Experimental" }],
+    options: [
+      { key: "experimentallegionfaction", type: "bool", def: false },
+      { key: "startmetal", type: "number", def: 1000 },
+      { key: "raptor_difficulty", type: "list", def: "normal" },
+      { key: "custom_tag", type: "string", def: "" }
+    ]
+  };
+
+  it("isOptionModified and formatModoptionCommand emit only non-default !bset commands", () => {
+    const [boolOpt, numOpt, listOpt, strOpt] = sampleCatalog.options;
+
+    assert.equal(pure.isOptionModified(boolOpt, false), false);
+    assert.equal(pure.formatModoptionCommand(boolOpt, false), null);
+    assert.equal(pure.formatModoptionCommand(boolOpt, true), "!bset experimentallegionfaction 1");
+
+    assert.equal(pure.formatModoptionCommand(numOpt, "1000"), null);
+    assert.equal(pure.formatModoptionCommand(numOpt, "2500"), "!bset startmetal 2500");
+
+    assert.equal(pure.formatModoptionCommand(listOpt, "normal"), null);
+    assert.equal(pure.formatModoptionCommand(listOpt, "hard"), "!bset raptor_difficulty hard");
+
+    assert.equal(pure.formatModoptionCommand(strOpt, "   "), null);
+    assert.equal(pure.formatModoptionCommand(strOpt, "foo\nbar"), "!bset custom_tag foo bar");
+  });
+
+  it("collectModoptionCommands preserves catalog order", () => {
+    const cmds = pure.collectModoptionCommands(sampleCatalog, {
+      raptor_difficulty: "hard",
+      experimentallegionfaction: true,
+      startmetal: 1000
+    });
+    assert.deepEqual(cmds, [
+      "!bset experimentallegionfaction 1",
+      "!bset raptor_difficulty hard"
+    ]);
+  });
+
+  it("collectLobbyCommands respects enabled toggle and places !preset before modoptions", () => {
+    assert.deepEqual(pure.collectLobbyCommands({ enabled: false, rename: "Room", preset: "coop" }), []);
+    assert.deepEqual(
+      pure.collectLobbyCommands({
+        enabled: true,
+        rename: "My Room",
+        preset: "coop",
+        map: "All That Glitters v2.2",
+        extra: "!addbot 1\n\n!addbox 0 0 50 200\n"
+      }),
+      [
+        "$rename My Room",
+        "!preset coop",
+        "!map All That Glitters v2.2",
+        "!addbot 1",
+        "!addbox 0 0 50 200"
+      ]
+    );
+  });
+
+  it("MODOPTION_PRESETS only reference valid catalog keys", () => {
+    const realCatalog = require("../modoptions-catalog");
+    const keySet = new Set(realCatalog.options.map((o) => o.key));
+    assert.ok(pure.MODOPTION_PRESETS.length >= 3);
+    for (const preset of pure.MODOPTION_PRESETS) {
+      for (const k of Object.keys(preset.overrides)) {
+        assert.ok(keySet.has(k), "Preset references unknown modoption: " + k);
+      }
+    }
+  });
+});

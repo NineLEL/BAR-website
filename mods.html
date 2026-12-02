@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Browse, search, download, and submit Beyond All Reason (BAR) Lua widgets and Base64URL !bset tweakunits/tweakdefs mods.">
+<title>Mod Browser — BAR Tweak Packer</title>
+<link rel="icon" type="image/svg+xml" href="bar-logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400..600&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script defer src="https://code.iconify.design/iconify-icon/2.3.0/iconify-icon.min.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<div class="topbar-wrap">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">
+        <img class="bar-brand-logo" src="bar-logo.svg" alt="Beyond All Reason" width="52" height="22">
+        <span class="brand-title">Packer</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a class="site-nav-link" href="index.html">
+          <iconify-icon icon="lucide:layout-grid" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Packer</span>
+        </a>
+        <a class="site-nav-link active" href="mods.html" aria-current="page">
+          <iconify-icon icon="lucide:box" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Mods</span>
+        </a>
+        <a class="site-nav-link" href="guide.html">
+          <iconify-icon icon="lucide:circle-play" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Start</span>
+        </a>
+        <a class="site-nav-link" href="guide-library.html">
+          <iconify-icon icon="lucide:folder" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Library</span>
+        </a>
+        <a class="site-nav-link" href="guide-writing.html">
+          <iconify-icon icon="lucide:code" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Lua</span>
+        </a>
+        <a class="site-nav-link" href="guide-troubleshooting.html">
+          <iconify-icon icon="lucide:circle-help" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>FAQ</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+</div>
+
+<main id="main-content" tabindex="-1">
+  <section class="mods-hero" aria-label="BAR Mod Browser header">
+    <div class="mods-hero-copy">
+      <h1>BAR Mod Browser</h1>
+      <p class="mods-hero-lead">Search official <code>BAR-Widgets</code>, community GitHub widgets parsed safely from <code>widget:GetInfo()</code>, and validated <code>!bset</code> game tweaks.</p>
+      <p id="modsSummaryLine" class="mods-summary-line" aria-live="polite">Loading catalog&hellip;</p>
+    </div>
+    <div class="mods-hero-actions">
+      <button id="openSubmitTabBtn" type="button" class="btn-hero-primary">
+        <span>Submit !bset Tweak</span>
+      </button>
+      <button id="syncNowHeroBtn" type="button" class="btn-hero-secondary">
+        <span>Sync GitHub</span>
+      </button>
+    </div>
+  </section>
+
+  <div class="workspace-bar mods-workspace-bar">
+    <nav class="tabs" role="tablist" aria-label="Mod Browser views">
+      <button id="modsTab-browse" class="tab active" role="tab" aria-selected="true" aria-controls="modsPanel-browse" tabindex="0" data-mods-tab="browse">
+        <span>Browse Mods</span>
+        <span id="modsBrowseCount" class="tab-count">0</span>
+      </button>
+      <button id="modsTab-submit" class="tab" role="tab" aria-selected="false" aria-controls="modsPanel-submit" tabindex="-1" data-mods-tab="submit">
+        <span>Submit &amp; Preview !bset</span>
+      </button>
+      <button id="modsTab-sources" class="tab" role="tab" aria-selected="false" aria-controls="modsPanel-sources" tabindex="-1" data-mods-tab="sources">
+        <span>GitHub Sync &amp; Sources</span>
+        <span id="modsSourcesCount" class="tab-count">0</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ========== Panel 1: Browse Mods ========== -->
+  <section id="modsPanel-browse" class="panel active" role="tabpanel" aria-labelledby="modsTab-browse" tabindex="0">
+    <div class="mods-filter-bar">
+      <div class="mods-search-group">
+        <label class="sr-only" for="modsSearchInput">Search BAR mods and widgets</label>
+        <input id="modsSearchInput" type="search" autocomplete="off" placeholder="Search widgets, authors, tags, or !bset tweaks...">
+        <button id="modsSearchClear" type="button" class="btn-subtle" aria-label="Clear mod search">Clear</button>
+      </div>
+
+      <div class="mods-select-group">
+        <label class="mods-inline-label" for="modsSourceFilter">
+          <span>Source</span>
+          <select id="modsSourceFilter">
+            <option value="all">All sources</option>
+            <option value="bar-widgets">Official BAR-Widgets</option>
+            <option value="github-repo">Community GitHub Repos</option>
+            <option value="github-gist">Community Gists</option>
+            <option value="community-tweak">Submitted !bset Tweaks</option>
+          </select>
+        </label>
+
+        <label class="mods-inline-label" for="modsSortSelect">
+          <span>Sort</span>
+          <select id="modsSortSelect">
+            <option value="updated">Recently updated</option>
+            <option value="name">Name (A–Z)</option>
+            <option value="author">Author (A–Z)</option>
+          </select>
+        </label>
+
+        <div class="mods-view-toggle" role="group" aria-label="Catalog view layout">
+          <button id="modsViewGrouped" type="button" class="mods-view-btn is-active" aria-pressed="true">By Category</button>
+          <button id="modsViewGrid" type="button" class="mods-view-btn" aria-pressed="false">All Grid</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="modsCategoryBar" class="mods-category-bar" role="group" aria-label="Filter mods by category"></div>
+
+    <div id="modsStatusBanner" class="status-banner mods-status-banner" role="status" aria-live="polite" hidden></div>
+
+    <div id="modsGrid" class="mods-grid" data-testid="mods-grid"></div>
+
+    <div id="modsEmptyState" class="mods-empty-state" hidden>
+      <h2>No matching mods</h2>
+      <p>Try clearing your search or switching back to all categories and sources.</p>
+      <button id="modsResetFiltersBtn" type="button" class="primary">Reset Filters</button>
+    </div>
+  </section>
+
+  <!-- ========== Panel 2: Submit & Preview !bset ========== -->
+  <section id="modsPanel-submit" class="panel" role="tabpanel" aria-labelledby="modsTab-submit" tabindex="0" hidden>
+    <div class="mods-split-layout">
+      <form id="bsetSubmitForm" class="panel-surface mods-submit-form" novalidate>
+        <div class="mods-section-head">
+          <div>
+            <h2>Submit a !bset Tweak</h2>
+            <p class="panel-lead">Paste a Base64URL <code>!bset tweakunits</code> or <code>!bset tweakdefs</code> command to decode, validate, and publish it to the Mod Browser.</p>
+          </div>
+          <div class="mods-sample-actions">
+            <button id="loadSampleUnitsBtn" type="button" class="btn-subtle">Load sample tweakunits</button>
+            <button id="loadSampleDefsBtn" type="button" class="btn-subtle">Load sample tweakdefs</button>
+          </div>
+        </div>
+
+        <label class="utility-label" for="bsetCommandInput">Base64URL !bset command(s)</label>
+        <textarea id="bsetCommandInput" rows="5" spellcheck="false" placeholder="!bset tweakunits e30&#10;or paste multiple !bset tweakunits / !bset tweakdefs lines..."></textarea>
+
+        <div class="mods-form-grid">
+          <label class="lobby-field" for="bsetTitleInput">
+            <span>Mod title</span>
+            <input id="bsetTitleInput" type="text" maxlength="120" placeholder="e.g. Fast T1 Raid Bots" required>
+          </label>
+          <label class="lobby-field" for="bsetAuthorInput">
+            <span>Author</span>
+            <input id="bsetAuthorInput" type="text" maxlength="80" placeholder="e.g. YourBARHandle">
+          </label>
+          <label class="lobby-field" for="bsetCategoryInput">
+            <span>Category</span>
+            <select id="bsetCategoryInput">
+              <option value="Game Tweaks">Game Tweaks</option>
+              <option value="Map & Tactical">Map &amp; Tactical</option>
+              <option value="Economy & Stats">Economy &amp; Stats</option>
+              <option value="Commands & Build">Commands &amp; Build</option>
+              <option value="Unit Control">Unit Control</option>
+              <option value="Visual & Camera">Visual &amp; Camera</option>
+              <option value="UI & HUD">UI &amp; HUD</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="lobby-field mods-desc-field" for="bsetDescInput">
+          <span>Description</span>
+          <textarea id="bsetDescInput" rows="2" maxlength="800" placeholder="Explain what units, rules, or balance changes this tweak applies."></textarea>
+        </label>
+
+        <div id="bsetFormFeedback" class="mods-form-feedback" role="alert" aria-live="assertive" hidden></div>
+
+        <div class="mods-form-actions">
+          <button id="bsetValidateBtn" type="button" class="btn-subtle">Validate &amp; Decode</button>
+          <button id="bsetPublishBtn" type="submit" class="primary">Publish to Mod Browser</button>
+        </div>
+      </form>
+
+      <aside class="panel-surface mods-preview-pane" aria-label="Decoded Lua validation preview">
+        <div class="mods-preview-head">
+          <h2>Live Decoder &amp; Validator</h2>
+          <span id="bsetValidationState" class="mods-validation-state">Waiting for input</span>
+        </div>
+
+        <div class="mods-meter-block">
+          <div class="mods-meter-meta">
+            <span>Teiserver line limit</span>
+            <span id="bsetCharCount" class="mods-tabular">0 / 16,384 chars</span>
+          </div>
+          <div class="slot-meter" aria-hidden="true">
+            <div id="bsetMeterFill" class="slot-meter-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div id="bsetValidationMeta" class="mods-validation-meta"></div>
+        <ul id="bsetErrorsList" class="mods-diagnostics is-error" hidden></ul>
+        <ul id="bsetWarningsList" class="mods-diagnostics is-warn" hidden></ul>
+
+        <label class="utility-label" for="bsetDecodedPreview">Decoded Lua preview</label>
+        <pre id="bsetDecodedPreview" class="mono output mods-code-preview">Paste a !bset tweakunits or !bset tweakdefs string on the left to inspect its decoded Lua.</pre>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ========== Panel 3: GitHub Sync & Sources ========== -->
+  <section id="modsPanel-sources" class="panel" role="tabpanel" aria-labelledby="modsTab-sources" tabindex="0" hidden>
+    <div class="mods-sources-grid">
+      <div class="panel-surface">
+        <div class="mods-section-head">
+          <div>
+            <h2>Configured GitHub Sources</h2>
+            <p class="panel-lead">The scheduled sync job reads <code>manifest.json</code> from <code>beyond-all-reason/BAR-Widgets</code> and safely parses <code>widget:GetInfo()</code> from community repos and Gists without executing Lua.</p>
+          </div>
+          <button id="syncNowPanelBtn" type="button" class="primary">Sync Now</button>
+        </div>
+
+        <p id="syncScheduleSummary" class="mods-summary-line"></p>
+        <div id="syncFeedbackBanner" class="status-banner mods-status-banner" role="status" aria-live="polite" hidden></div>
+
+        <div id="sourcesList" class="mods-sources-list"></div>
+
+        <form id="addSourceForm" class="mods-add-source-form" novalidate>
+          <h3>Add community GitHub repo or Gist</h3>
+          <div class="mods-form-grid">
+            <label class="lobby-field" for="sourceSpecInput">
+              <span>Repository or Gist URL</span>
+              <input id="sourceSpecInput" type="text" placeholder="owner/repo or https://gist.github.com/user/id" required>
+            </label>
+            <label class="lobby-field" for="sourceBranchInput">
+              <span>Branch (optional)</span>
+              <input id="sourceBranchInput" type="text" placeholder="main">
+            </label>
+            <label class="lobby-field" for="sourceLabelInput">
+              <span>Display label (optional)</span>
+              <input id="sourceLabelInput" type="text" placeholder="e.g. Community UI Widgets">
+            </label>
+          </div>
+          <div id="addSourceError" class="mods-form-feedback is-error" role="alert" hidden></div>
+          <div class="mods-form-actions">
+            <button id="addSourceBtn" type="submit" class="primary">Add Source</button>
+          </div>
+        </form>
+      </div>
+
+      <aside class="panel-surface">
+        <h2>Recent Sync Runs</h2>
+        <p class="panel-lead">Automatic background sync runs every 6 hours and can be triggered on demand.</p>
+        <div id="syncRunsList" class="mods-runs-list"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ========== Mod Inspection Dialog ========== -->
+  <dialog id="modDetailDialog" class="mods-dialog" aria-labelledby="modDialogTitle">
+    <div class="mods-dialog-inner">
+      <div class="mods-dialog-header">
+        <div>
+          <p id="modDialogKicker" class="mods-card-kicker"></p>
+          <h2 id="modDialogTitle"></h2>
+        </div>
+        <button id="modDialogClose" type="button" class="btn-subtle" aria-label="Close mod details">Close</button>
+      </div>
+
+      <div id="modDialogCoverWrap" class="mods-dialog-cover-wrap">
+        <img id="modDialogCover" class="mods-dialog-cover" src="" alt="" referrerpolicy="no-referrer">
+      </div>
+
+      <p id="modDialogDesc" class="mods-dialog-desc"></p>
+
+      <dl id="modDialogMeta" class="mods-detail-dl"></dl>
+
+      <div id="modDialogBsetWrap" hidden>
+        <div class="mods-code-head">
+          <span class="utility-label">Lobby !bset Command</span>
+          <button id="modDialogCopyBset" type="button" class="copy-primary">Copy !bset</button>
+        </div>
+        <pre id="modDialogBset" class="mono output mods-bset-box"></pre>
+      </div>
+
+      <div id="modDialogKeybindsWrap" hidden>
+        <h3 class="mods-subhead">Manifest Keybindings</h3>
+        <ul id="modDialogKeybinds" class="mods-keybinds-list"></ul>
+      </div>
+
+      <div class="mods-code-head">
+        <span class="utility-label">Source Preview (read-only static inspection)</span>
+        <button id="modDialogCopyLua" type="button" class="btn-subtle">Copy Lua</button>
+      </div>
+      <pre id="modDialogLua" class="mono output mods-code-preview"></pre>
+
+      <div class="mods-dialog-actions">
+        <a id="modDialogDownload" class="btn primary" href="#" download>Download Lua</a>
+        <a id="modDialogSourceLink" class="btn btn-subtle" href="#" target="_blank" rel="noopener noreferrer" hidden>View on GitHub</a>
+        <a id="modDialogDiscordLink" class="btn btn-subtle" href="#" target="_blank" rel="noopener noreferrer" hidden>Discord Thread</a>
+      </div>
+    </div>
+  </dialog>
+
+  <footer>
+    <div class="footer-brand">
+      <img class="footer-bar-logo" src="bar-logo.svg" alt="BAR" width="44" height="19">
+      <p class="footer-note"><code>LuaUI/Widgets/</code> &middot; <code>!bset tweakunits</code> &rarr; <code>tweakdefs</code></p>
+    </div>
+    <div class="footer-links">
+      <a href="index.html">Packer</a>
+      <a href="mods.html">Mods</a>
+      <a href="guide.html">Start</a>
+      <a href="guide-library.html">Library</a>
+      <a href="guide-writing.html">Lua</a>
+      <a href="guide-troubleshooting.html">FAQ</a>
+    </div>
+  </footer>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="app-pure.js"></script>
+<script src="mods-pure.js"></script>
+<script src="mods.js"></script>
+<script defer src="router.js"></script>
+</body>
+</html>

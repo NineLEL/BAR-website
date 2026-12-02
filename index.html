@@ -4,117 +4,109 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="dark">
-<title>BAR Tweak Packer — tweakdefs &amp; tweakunits</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f0ab3c'/%3E%3Cpath d='M16 5L26 10.5v11L16 27 6 21.5v-11L16 5zm0 3.2L9 12v8l7 3.8 7-3.8v-8l-7-3.8z' fill='%23171005'/%3E%3Cpath d='M16 11.5l4.5 2.5v5L16 21.5 11.5 19v-5L16 11.5z' fill='%23171005'/%3E%3C/svg%3E">
+<meta name="description" content="Pack, minify, decode, and toggle Beyond All Reason (BAR) !bset tweakunits and tweakdefs commands.">
+<title>BAR Tweak Packer</title>
+<link rel="icon" type="image/svg+xml" href="bar-logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400..600&display=swap">
 <link rel="stylesheet" href="styles.css">
-<script defer src="https://cdn.jsdelivr.net/npm/iconify-icon@3.0.5/dist/iconify-icon.min.js"></script>
+<script defer src="https://code.iconify.design/iconify-icon/2.3.0/iconify-icon.min.js"></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
-<header class="topbar">
-  <div class="topbar-inner">
-    <div class="brand">
-      <span class="logo" aria-hidden="true">BAR</span>
-      <div class="brand-copy">
-        <h1>Tweak Packer</h1>
-        <p class="brand-subtitle">tweakdefs &amp; tweakunits (slots 0&ndash;29)</p>
+<div class="topbar-wrap">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">
+        <img class="bar-brand-logo" src="bar-logo.svg" alt="Beyond All Reason" width="52" height="22">
+        <span class="brand-title">Packer</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a class="site-nav-link active" href="index.html" aria-current="page">
+          <iconify-icon icon="lucide:layout-grid" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Packer</span>
+        </a>
+        <a class="site-nav-link" href="mods.html">
+          <iconify-icon icon="lucide:box" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Mods</span>
+        </a>
+        <a class="site-nav-link" href="guide.html">
+          <iconify-icon icon="lucide:circle-play" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Start</span>
+        </a>
+        <a class="site-nav-link" href="guide-library.html">
+          <iconify-icon icon="lucide:folder" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Library</span>
+        </a>
+        <a class="site-nav-link" href="guide-writing.html">
+          <iconify-icon icon="lucide:code" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Lua</span>
+        </a>
+        <a class="site-nav-link" href="guide-troubleshooting.html">
+          <iconify-icon icon="lucide:circle-help" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>FAQ</span>
+        </a>
+      </nav>
+
+      <div class="limits" role="region" aria-label="Output settings">
+        <label class="limit-label" for="charLimit" title="Teiserver caps lobby messages at 16,384 chars incl. command">
+          <iconify-icon icon="lucide:wrap-text" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span class="sr-only">Max chars</span>
+          <input id="charLimit" type="number" aria-label="Max chars" aria-describedby="charLimitHint" value="16384" min="1000" max="65536" step="1">
+        </label>
+        <span id="charLimitHint" class="sr-only">Teiserver caps messages at 16,384 chars including command prefix.</span>
+        <div class="limit-divider" aria-hidden="true"></div>
+        <label class="limit-toggle switch-control" for="b64url" title="URL-safe Base64 (-_ instead of +/, no = padding), required by BAR's lobby !bset tweak decoder.">
+          <input id="b64url" type="checkbox" checked aria-label="Base64URL output (BAR default)">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span class="switch-label">B64URL</span>
+        </label>
       </div>
     </div>
-
-    <div class="limits" role="region" aria-label="Output settings">
-      <label class="limit-label" for="charLimit" title="Teiserver caps lobby messages at 16,384 chars incl. command">
-        <span>Max chars</span>
-        <input id="charLimit" type="number" aria-describedby="charLimitHint" value="16384" min="1000" max="65536" step="1">
-      </label>
-      <span id="charLimitHint" class="sr-only">Teiserver caps messages at 16,384 chars including command prefix.</span>
-      <div class="limit-divider" aria-hidden="true"></div>
-      <label class="limit-toggle switch-control" for="b64url" title="URL-safe Base64 (-_ instead of +/, no = padding), required by BAR's lobby !bset tweak decoder. Uncheck only for legacy standard Base64 tools.">
-        <input id="b64url" type="checkbox" checked aria-label="Base64URL output (BAR default)">
-        <span class="switch-track" aria-hidden="true"></span>
-        <span class="switch-label">Base64URL</span>
-      </label>
-    </div>
-  </div>
-</header>
+  </header>
+</div>
 
 <main id="main-content" tabindex="-1">
-  <section class="hero">
-    <div class="hero-content">
-      <h2>Tweak Packer for BAR</h2>
-      <p>Compose and encode Lua snippets into tweakdefs and tweakunits slots. Auto-pack multiple tweaks into fewer commands, respecting the 16,384-character lobby message limit.</p>
-      <div class="hero-features">
-        <div class="feature">
-          <strong>tweakdefs</strong> — Execute arbitrary Lua with UnitDefs in scope
-        </div>
-        <div class="feature">
-          <strong>tweakunits</strong> — Deep-merge custom unit definitions into the game
-        </div>
-        <div class="feature">
-          <strong>Auto-pack</strong> — Combine multiple snippets while respecting message limits
-        </div>
-      </div>
-    </div>
-  </section>
+  <section class="hero-editorial" aria-label="Introduction">
+    <img class="hero-bar-mark" src="bar-logo.svg" alt="Beyond All Reason" width="88" height="38">
+    <h1>BAR tweaks, made <span class="hero-emphasis">simple</span></h1>
 
-  <section class="howto" aria-label="Quick start guide">
-    <details class="howto-details">
-      <summary class="howto-heading">
-        <iconify-icon class="howto-caret" icon="lucide:chevron-right" width="14" height="14" aria-hidden="true"></iconify-icon>
-        <span class="howto-title">How to use</span>
-        <span class="howto-summary-copy">Add Lua, auto-pack into slots 0&ndash;29, and paste <code>!bset</code> commands into lobby chat.</span>
-      </summary>
-      <ol class="howto-steps">
-        <li>
-          <span class="step-number" aria-hidden="true">01</span>
-          <div class="howto-step-copy">
-            <h3>Load a library <span class="step-optional">Optional</span></h3>
-            <p>On the hosted site, choose files from the published library; your enable/disable choices are saved in this browser. For local library editing, run <code>node server.js</code>, add <code>.lua</code> files to <code>tweaks/defs</code> or <code>tweaks/units</code>, then pick them in the library tab.</p>
-          </div>
-        </li>
-        <li>
-          <span class="step-number" aria-hidden="true">02</span>
-          <div class="howto-step-copy">
-            <h3>Add your Lua</h3>
-            <p>Use <strong>tweakdefs</strong> for runnable Lua (with <code>UnitDefs</code> in scope), or <strong>tweakunits</strong> for a Lua unit table. Library files work too.</p>
-          </div>
-        </li>
-        <li>
-          <span class="step-number" aria-hidden="true">03</span>
-          <div class="howto-step-copy">
-            <h3>Check your slots</h3>
-            <p>Your tweaks are minified and encoded for you. A slot turns red if its command is over the character limit.</p>
-          </div>
-        </li>
-        <li>
-          <span class="step-number" aria-hidden="true">04</span>
-          <div class="howto-step-copy">
-            <h3>Pack when ready</h3>
-            <p><strong>Auto-pack</strong> combines snippets in source order into as few slots as possible without exceeding the limit. Unterminated literals/comments or unsafe tweakunits tables stop the pack without partial output.</p>
-          </div>
-        </li>
-        <li>
-          <span class="step-number" aria-hidden="true">05</span>
-          <div class="howto-step-copy">
-            <h3>Copy &amp; send</h3>
-            <p>Copy a slot or all commands, then paste each command into BAR lobby chat.</p>
-          </div>
-        </li>
-        <li>
-          <span class="step-number" aria-hidden="true">06</span>
-          <div class="howto-step-copy">
-            <h3>Reset whenever</h3>
-            <p>Use <strong>Copy reset commands</strong> and paste the commands into chat to clear all tweakdefs and tweakunits slots.</p>
-          </div>
-        </li>
-      </ol>
-    </details>
+    <div class="hero-flow-cue" aria-label="Pick, Pack, Paste">
+      <span class="hero-flow-pill">
+        <iconify-icon icon="lucide:toggle-right" width="15" height="15" aria-hidden="true"></iconify-icon>
+        Pick
+      </span>
+      <iconify-icon class="hero-flow-arrow" icon="lucide:arrow-right" width="14" height="14" aria-hidden="true"></iconify-icon>
+      <span class="hero-flow-pill">
+        <iconify-icon icon="lucide:package" width="15" height="15" aria-hidden="true"></iconify-icon>
+        Pack
+      </span>
+      <iconify-icon class="hero-flow-arrow" icon="lucide:arrow-right" width="14" height="14" aria-hidden="true"></iconify-icon>
+      <span class="hero-flow-pill">
+        <iconify-icon icon="lucide:message-square" width="15" height="15" aria-hidden="true"></iconify-icon>
+        Paste
+      </span>
+    </div>
+
+    <div class="hero-actions">
+      <button id="heroPickTweaks" type="button" class="btn-hero-primary">
+        <iconify-icon icon="lucide:folder-open" width="16" height="16" aria-hidden="true"></iconify-icon>
+        <span>Pick Tweaks</span>
+      </button>
+      <a class="btn-hero-secondary" href="guide.html">
+        <iconify-icon icon="lucide:book-open" width="16" height="16" aria-hidden="true"></iconify-icon>
+        <span>Guide</span>
+      </a>
+    </div>
   </section>
 
   <div class="workspace-bar">
     <nav class="tabs" role="tablist" aria-label="Tweak tools">
       <button id="tab-defs" class="tab active" role="tab" aria-selected="true" aria-controls="panel-defs" tabindex="0" data-tab="defs">
-        <iconify-icon class="tab-icon" icon="lucide:code-xml" width="15" height="15" aria-hidden="true"></iconify-icon>
+        <iconify-icon class="tab-icon" icon="lucide:code-2" width="15" height="15" aria-hidden="true"></iconify-icon>
         <span>tweakdefs</span> <span id="tab-defs-count" class="tab-count"></span>
       </button>
       <button id="tab-units" class="tab" role="tab" aria-selected="false" aria-controls="panel-units" tabindex="-1" data-tab="units">
@@ -136,51 +128,149 @@
     </nav>
 
     <div class="toolbar global-toolbar" role="toolbar" aria-label="Global actions">
+      <button id="copyAllForBar" type="button" class="primary copy-all-bar" title="Auto-pack if needed and copy all game settings, lobby commands, tweakunits, and tweakdefs in BAR order">
+        <iconify-icon icon="lucide:copy" width="14" height="14" aria-hidden="true"></iconify-icon>
+        <span>Copy all for BAR</span>
+      </button>
       <button id="resetAll" type="button" class="btn-subtle" title="Copy 60 reset commands covering tweakunits 0-29 and tweakdefs 0-29">
         <iconify-icon icon="lucide:rotate-ccw" width="14" height="14" aria-hidden="true"></iconify-icon>
-        Reset all (60)
+        <span>Reset 60</span>
       </button>
     </div>
   </div>
 
+  <details id="modoptionsSection" class="modoptions-drawer">
+    <summary class="modoptions-summary">
+      <span class="howto-caret" aria-hidden="true"></span>
+      <span class="modoptions-summary-title">Game settings &amp; lobby</span>
+      <span class="modoptions-summary-hint">Optional BAR modoptions included in <strong>Copy all for BAR</strong></span>
+      <span id="modoptionsSummary" class="section-pill" aria-live="polite">0 active</span>
+    </summary>
+    <div class="modoptions-body">
+      <div class="modoptions-presets-bar">
+        <div class="modoptions-presets-head">
+          <span class="modoptions-block-label">Presets</span>
+          <div id="modoptionsPresets" class="modoptions-presets"></div>
+          <button id="modoptionsReset" type="button" class="btn-ghost danger-ghost">Reset</button>
+        </div>
+        <p class="modoptions-note">For Raptors or Scavengers, add the matching AI in your BAR lobby.</p>
+      </div>
+
+      <div class="lobby-commands">
+        <label class="switch-control lobby-toggle" for="lobbyEnabled">
+          <input id="lobbyEnabled" type="checkbox">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>Multiplayer lobby commands</span>
+          <span class="lobby-toggle-hint">Leave off for singleplayer</span>
+        </label>
+        <div id="lobbyFields" class="lobby-fields" hidden>
+          <div class="lobby-fields-grid">
+            <label class="lobby-field" for="lobbyRename">
+              <span>Room name (<code>$rename</code>)</span>
+              <input id="lobbyRename" type="text" placeholder="e.g. Custom Raptors + Legion">
+            </label>
+            <label class="lobby-field" for="lobbyPreset">
+              <span>Preset (<code>!preset</code>)</span>
+              <input id="lobbyPreset" type="text" placeholder="e.g. coop" title="Runs first so it won't overwrite your !bset settings">
+              <small>Runs first so it keeps your <code>!bset</code> settings.</small>
+            </label>
+            <label class="lobby-field" for="lobbyMap">
+              <span>Map (<code>!map</code>)</span>
+              <input id="lobbyMap" type="text" placeholder="e.g. All That Glitters v2.2">
+            </label>
+          </div>
+          <label class="lobby-field lobby-extra-field" for="lobbyExtra">
+            <span>Extra commands (one per line, e.g. <code>!addbot</code>)</span>
+            <textarea id="lobbyExtra" rows="2" placeholder="!addbot ..."></textarea>
+          </label>
+        </div>
+      </div>
+
+      <div class="modoptions-controls">
+        <div class="library-search-wrap">
+          <label class="library-search-label sr-only" for="modoptionsSearch">Search BAR game settings</label>
+          <div class="library-search">
+            <input id="modoptionsSearch" type="search" autocomplete="off" placeholder="Search settings (e.g. legion, raptor, metal)...">
+            <button id="modoptionsSearchClear" type="button" aria-label="Clear game settings search">Clear</button>
+          </div>
+        </div>
+        <label class="library-filter-toggle switch-control" for="modoptionsModifiedOnly">
+          <input id="modoptionsModifiedOnly" type="checkbox">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>Changed only</span>
+        </label>
+        <label class="library-filter-toggle switch-control" for="modoptionsShowHidden">
+          <input id="modoptionsShowHidden" type="checkbox">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>Show hidden</span>
+        </label>
+        <div class="toolbar modoptions-toolbar">
+          <button id="modoptionsCopyOnly" type="button" class="copy-primary">Copy settings</button>
+          <button id="modoptionsPreviewToggle" type="button" class="btn-ghost" aria-expanded="false" aria-controls="modoptionsPreview">Show commands</button>
+        </div>
+      </div>
+      <pre id="modoptionsPreview" class="mono output modoptions-preview" hidden></pre>
+      <div id="modoptionsList" class="modoptions-list"></div>
+    </div>
+  </details>
+
   <section id="panel-defs" class="panel active" role="tabpanel" aria-labelledby="tab-defs" tabindex="0">
+    <div class="panel-guide-strip">
+      <div class="panel-guide-copy">
+        <span class="panel-guide-icon" aria-hidden="true">
+          <iconify-icon icon="lucide:code" width="14" height="14" aria-hidden="true"></iconify-icon>
+        </span>
+        <span><strong>tweakdefs</strong> &middot; Lua rules (runs 2nd)</span>
+      </div>
+      <a class="panel-guide-link" href="guide-writing.html">Guide &rarr;</a>
+    </div>
+
     <div class="workflow-actions" aria-label="Tweakdefs actions">
       <div class="action-group" role="group" aria-labelledby="defs-edit-label">
         <h2 id="defs-edit-label" class="action-label sr-only">Edit</h2>
         <button id="defsAdd" type="button">
           <iconify-icon icon="lucide:plus" width="14" height="14" aria-hidden="true"></iconify-icon>
-          Add snippet
+          <span>Add</span>
         </button>
       </div>
       <div class="action-group" role="group" aria-labelledby="defs-pack-label">
         <h2 id="defs-pack-label" class="action-label sr-only">Pack</h2>
         <button id="defsPack" type="button" class="primary" title="Auto-pack (Ctrl+Enter)">
           <iconify-icon icon="lucide:package" width="14" height="14" aria-hidden="true"></iconify-icon>
-          Auto-pack
+          <span>Pack</span>
         </button>
       </div>
       <div class="action-group action-group-copy" role="group" aria-labelledby="defs-copy-label">
         <h2 id="defs-copy-label" class="action-label sr-only">Copy</h2>
         <button id="defsCopyAll" type="button" class="copy-primary">
           <iconify-icon icon="lucide:copy" width="14" height="14" aria-hidden="true"></iconify-icon>
-          Copy all
+          <span>Copy all</span>
         </button>
-        <button id="defsCopyCombined" type="button">Copy combined</button>
+        <button id="defsCopyCombined" type="button" title="Copy tweakunits then tweakdefs">
+          <iconify-icon icon="lucide:layers" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Copy both</span>
+        </button>
       </div>
       <div class="action-group action-group-manage" role="group" aria-labelledby="defs-manage-label">
         <h2 id="defs-manage-label" class="action-label sr-only">Manage</h2>
-        <button id="defsLibReload" type="button" class="btn-ghost">Reload library</button>
-        <button id="defsClear" type="button" class="danger-ghost">Clear</button>
+        <button id="defsLibReload" type="button" class="btn-ghost" title="Reload library">
+          <iconify-icon icon="lucide:refresh-cw" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Reload</span>
+        </button>
+        <button id="defsClear" type="button" class="danger-ghost">
+          <iconify-icon icon="lucide:trash-2" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Clear</span>
+        </button>
       </div>
     </div>
 
     <div class="section-header section-header-first">
-      <h2>Inputs</h2>
+      <h2>1 &middot; Inputs</h2>
     </div>
     <div id="defsInputs" class="inputs"></div>
 
     <div class="section-header">
-      <h2>Slots &mdash; <code>!bset tweakdefs0&ndash;29</code></h2>
+      <h2>2 &middot; <code>!bset</code> Commands</h2>
       <span id="defsSlotSummary" class="section-pill" aria-live="polite"></span>
     </div>
     <div id="defsPackNotice" class="pack-notice-host" aria-live="polite"></div>
@@ -188,43 +278,62 @@
   </section>
 
   <section id="panel-units" class="panel" role="tabpanel" aria-labelledby="tab-units" tabindex="0" hidden>
+    <div class="panel-guide-strip">
+      <div class="panel-guide-copy">
+        <span class="panel-guide-icon" aria-hidden="true">
+          <iconify-icon icon="lucide:layers" width="14" height="14" aria-hidden="true"></iconify-icon>
+        </span>
+        <span><strong>tweakunits</strong> &middot; Unit stats (runs 1st)</span>
+      </div>
+      <a class="panel-guide-link" href="guide-writing.html">Guide &rarr;</a>
+    </div>
+
     <div class="workflow-actions" aria-label="Tweakunits actions">
       <div class="action-group" role="group" aria-labelledby="units-edit-label">
         <h2 id="units-edit-label" class="action-label sr-only">Edit</h2>
         <button id="unitsAdd" type="button">
           <iconify-icon icon="lucide:plus" width="14" height="14" aria-hidden="true"></iconify-icon>
-          Add snippet
+          <span>Add</span>
         </button>
       </div>
       <div class="action-group" role="group" aria-labelledby="units-pack-label">
         <h2 id="units-pack-label" class="action-label sr-only">Pack</h2>
         <button id="unitsPack" type="button" class="primary" title="Auto-pack (Ctrl+Enter)">
           <iconify-icon icon="lucide:package" width="14" height="14" aria-hidden="true"></iconify-icon>
-          Auto-pack
+          <span>Pack</span>
         </button>
       </div>
       <div class="action-group action-group-copy" role="group" aria-labelledby="units-copy-label">
         <h2 id="units-copy-label" class="action-label sr-only">Copy</h2>
         <button id="unitsCopyAll" type="button" class="copy-primary">
           <iconify-icon icon="lucide:copy" width="14" height="14" aria-hidden="true"></iconify-icon>
-          Copy all
+          <span>Copy all</span>
         </button>
-        <button id="unitsCopyCombined" type="button">Copy combined</button>
+        <button id="unitsCopyCombined" type="button" title="Copy tweakunits then tweakdefs">
+          <iconify-icon icon="lucide:layers" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Copy both</span>
+        </button>
       </div>
       <div class="action-group action-group-manage" role="group" aria-labelledby="units-manage-label">
         <h2 id="units-manage-label" class="action-label sr-only">Manage</h2>
-        <button id="unitsLibReload" type="button" class="btn-ghost">Reload library</button>
-        <button id="unitsClear" type="button" class="danger-ghost">Clear</button>
+        <button id="unitsLibReload" type="button" class="btn-ghost" title="Reload library">
+          <iconify-icon icon="lucide:refresh-cw" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Reload</span>
+        </button>
+        <button id="unitsClear" type="button" class="danger-ghost">
+          <iconify-icon icon="lucide:trash-2" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Clear</span>
+        </button>
       </div>
     </div>
 
     <div class="section-header section-header-first">
-      <h2>Inputs</h2>
+      <h2>1 &middot; Inputs</h2>
     </div>
     <div id="unitsInputs" class="inputs"></div>
 
     <div class="section-header">
-      <h2>Slots &mdash; <code>!bset tweakunits0&ndash;29</code></h2>
+      <h2>2 &middot; <code>!bset</code> Commands</h2>
       <span id="unitsSlotSummary" class="section-pill" aria-live="polite"></span>
     </div>
     <div id="unitsPackNotice" class="pack-notice-host" aria-live="polite"></div>
@@ -232,16 +341,23 @@
   </section>
 
   <section id="panel-library" class="panel" role="tabpanel" aria-labelledby="tab-library" tabindex="0" hidden>
-    <div class="panel-intro">
-      <h2>Tweak library</h2>
-      <div id="libStatus" class="status-banner" role="status" aria-live="polite" aria-atomic="true">Loading tweak library&hellip;</div>
+    <div class="panel-guide-strip">
+      <div class="panel-guide-copy">
+        <span class="panel-guide-icon" aria-hidden="true">
+          <iconify-icon icon="lucide:folder" width="14" height="14" aria-hidden="true"></iconify-icon>
+        </span>
+        <span><strong>Library</strong> &middot; Toggle ready tweaks</span>
+      </div>
+      <a class="panel-guide-link" href="guide-library.html">Guide &rarr;</a>
     </div>
+
+    <div id="libStatus" class="status-banner" role="status" aria-live="polite" aria-atomic="true">Loading&hellip;</div>
 
     <div class="library-controls">
       <div class="library-search-wrap">
-        <label class="library-search-label" for="libSearch">Search library filenames</label>
+        <label class="library-search-label sr-only" for="libSearch">Search library tweaks</label>
         <div class="library-search">
-          <input id="libSearch" type="search" autocomplete="off" placeholder="Filter by folder or filename (e.g. raptor, economy, boss)..." aria-describedby="libSearchHint">
+          <input id="libSearch" type="search" autocomplete="off" placeholder="Search tweaks..." aria-describedby="libSearchHint">
           <button id="libSearchClear" type="button" aria-label="Clear library search">Clear</button>
         </div>
         <p id="libSearchHint" class="sr-only">Type to filter library files by name or folder path.</p>
@@ -249,25 +365,36 @@
       <label class="library-filter-toggle switch-control" for="libEnabledOnly" title="Show only enabled files">
         <input id="libEnabledOnly" type="checkbox" aria-label="Show only enabled files">
         <span class="switch-track" aria-hidden="true"></span>
-        <span>Enabled only</span>
+        <span>ON only</span>
       </label>
       <div class="toolbar library-toolbar" role="toolbar" aria-label="Library bulk actions">
-        <button id="libReload" type="button" title="Reload library from server">Reload library</button>
-        <button id="libEnableAll" type="button">Enable all</button>
+        <button id="libReload" type="button" title="Reload library from server">
+          <iconify-icon icon="lucide:refresh-cw" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Reload</span>
+        </button>
+        <button id="libEnableAll" type="button" class="btn-blue">Enable all</button>
         <button id="libDisableAll" type="button">Disable all</button>
       </div>
     </div>
 
+    <div class="library-chips" aria-label="Quick filters">
+      <button type="button" class="lib-chip" data-query="raptor">Raptor</button>
+      <button type="button" class="lib-chip" data-query="scav">Scavengers</button>
+      <button type="button" class="lib-chip" data-query="economy">Economy</button>
+      <button type="button" class="lib-chip" data-query="boss">Bosses</button>
+      <button type="button" class="lib-chip" data-query="defenses">Defenses</button>
+    </div>
+
     <div class="library-section">
       <div class="section-header">
-        <h2>tweakdefs &mdash; <code>tweaks/defs/*.lua</code></h2>
+        <h2><code>tweaks/defs/*.lua</code></h2>
       </div>
       <div id="libDefs" class="slots"></div>
     </div>
 
     <div class="library-section">
       <div class="section-header">
-        <h2>tweakunits &mdash; <code>tweaks/units/*.lua</code></h2>
+        <h2><code>tweaks/units/*.lua</code></h2>
       </div>
       <div id="libUnits" class="slots"></div>
     </div>
@@ -276,16 +403,18 @@
   <section id="panel-decode" class="panel" role="tabpanel" aria-labelledby="tab-decode" tabindex="0" hidden>
     <div class="panel-surface decode-surface">
       <div class="panel-intro">
-        <h2>Decode an existing command</h2>
-        <p class="panel-lead">Paste a <code>!bset tweakdefsN &hellip;</code> or <code>!bset tweakunitsN &hellip;</code> command to inspect its Lua payload.</p>
+        <h2>Decode</h2>
       </div>
-      <label class="utility-label" for="decodeInput">Command to decode</label>
-      <textarea id="decodeInput" rows="5" placeholder="!bset tweakdefs Zm9yIG5hbWUsIHVkIGluIHBhaXJzKFVuaXREZWZzKSBkb..."></textarea>
+      <label class="utility-label" for="decodeInput"><code>!bset</code> command</label>
+      <textarea id="decodeInput" rows="5" placeholder="!bset tweakdefs ..."></textarea>
       <div class="toolbar decode-toolbar">
-        <button id="decodeBtn" type="button" class="primary">Decode command</button>
+        <button id="decodeBtn" type="button" class="primary">
+          <iconify-icon icon="lucide:search" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Decode</span>
+        </button>
       </div>
       <div class="decode-output-wrap">
-        <span class="utility-label">Decoded Lua payload</span>
+        <span class="utility-label">Lua output</span>
         <pre id="decodeOutput" class="mono output">(nothing decoded yet)</pre>
       </div>
     </div>
@@ -294,18 +423,16 @@
   <section id="panel-utilities" class="panel" role="tabpanel" aria-labelledby="tab-utilities" tabindex="0" hidden>
     <div class="panel-surface utility-card">
       <div class="panel-intro">
-        <h2>Text utilities</h2>
-        <p class="panel-lead">Encode or decode Base64, or format Lua. All operations run locally in your browser.</p>
+        <h2>Utilities</h2>
       </div>
 
-      <label class="utility-label" for="utilityInput">Input text (Lua or Base64)</label>
-      <textarea id="utilityInput" class="utility-input" rows="10" placeholder="Paste Lua source to format or Base64 text to decode..."></textarea>
+      <label class="utility-label" for="utilityInput">Input</label>
+      <textarea id="utilityInput" class="utility-input" rows="10" placeholder="Lua or Base64..."></textarea>
 
       <div class="utility-groups-grid">
         <section class="utility-group" aria-labelledby="utility-base64-heading">
           <div class="utility-group-heading">
             <h3 id="utility-base64-heading">Base64</h3>
-            <p>Encode UTF-8 text or decode a Base64 payload.</p>
           </div>
           <div class="utility-toolbar">
             <button id="utilityEncode" type="button" class="primary">Encode</button>
@@ -313,15 +440,13 @@
           </div>
           <label class="utility-option" for="utilityUrlSafe">
             <input id="utilityUrlSafe" type="checkbox">
-            <span>URL-safe alphabet (encode only)</span>
+            <span>URL-safe (-_)</span>
           </label>
-          <p class="utility-help">URL-safe encoding uses &ldquo;-&rdquo; and &ldquo;_&rdquo; without padding. It does not change decoding behavior.</p>
         </section>
 
         <section class="utility-group" aria-labelledby="utility-lua-heading">
           <div class="utility-group-heading">
             <h3 id="utility-lua-heading">Lua</h3>
-            <p>Minify Lua for compact output or prettify it for editing.</p>
           </div>
           <div class="utility-toolbar">
             <button id="utilityMinify" type="button">Minify</button>
@@ -332,26 +457,41 @@
       </div>
 
       <div class="utility-output-heading">
-        <label class="utility-label" for="utilityOutput">Output (read-only)</label>
-        <button id="utilityUseOutput" type="button">Use output as input</button>
+        <label class="utility-label" for="utilityOutput">Output</label>
+        <button id="utilityUseOutput" type="button">Reuse as input</button>
       </div>
-      <textarea id="utilityOutput" class="utility-input" rows="10" readonly aria-describedby="utility-output-help" placeholder="Output appears here after you choose an operation..."></textarea>
+      <textarea id="utilityOutput" class="utility-input" rows="10" readonly aria-describedby="utility-output-help" placeholder="Result..."></textarea>
       <div class="utility-output-actions">
-        <p id="utility-output-help" class="utility-help">Output is read-only. You can copy it or send it back to the input.</p>
-        <button id="utilityCopy" type="button" class="copy-primary" disabled>Copy output</button>
+        <p id="utility-output-help" class="utility-help">Read-only output</p>
+        <button id="utilityCopy" type="button" class="copy-primary" disabled>
+          <iconify-icon icon="lucide:copy" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Copy</span>
+        </button>
       </div>
       <p id="utilityStatus" class="utility-status" role="status" aria-live="polite" aria-atomic="true"></p>
     </div>
   </section>
 
   <footer>
-    <p class="footer-note">Runs locally in your browser. Order: <code>tweakunits</code> first, then <code>tweakdefs</code> (slots 0&ndash;29).</p>
+    <div class="footer-brand">
+      <img class="footer-bar-logo" src="bar-logo.svg" alt="BAR" width="44" height="19">
+      <p class="footer-note"><code>tweakunits</code> &rarr; <code>tweakdefs</code> (0&ndash;29)</p>
+    </div>
+    <div class="footer-links">
+      <a href="mods.html">Mods</a>
+      <a href="guide.html">Start</a>
+      <a href="guide-library.html">Library</a>
+      <a href="guide-writing.html">Lua</a>
+      <a href="guide-troubleshooting.html">FAQ</a>
+    </div>
   </footer>
 </main>
 
 <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <script defer src="app-pure.js"></script>
 <script defer src="app-library.js"></script>
+<script defer src="modoptions-catalog.js"></script>
 <script defer src="app.js"></script>
+<script defer src="router.js"></script>
 </body>
 </html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<title>FAQ — BAR Tweak Packer</title>
+<link rel="icon" type="image/svg+xml" href="bar-logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400..600&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script defer src="https://code.iconify.design/iconify-icon/2.3.0/iconify-icon.min.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<div class="topbar-wrap">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">
+        <img class="bar-brand-logo" src="bar-logo.svg" alt="Beyond All Reason" width="52" height="22">
+        <span class="brand-title">Packer</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a class="site-nav-link" href="index.html">
+          <iconify-icon icon="lucide:layout-grid" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Packer</span>
+        </a>
+        <a class="site-nav-link" href="mods.html">
+          <iconify-icon icon="lucide:box" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Mods</span>
+        </a>
+        <a class="site-nav-link" href="guide.html">
+          <iconify-icon icon="lucide:circle-play" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Start</span>
+        </a>
+        <a class="site-nav-link" href="guide-library.html">
+          <iconify-icon icon="lucide:folder" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Library</span>
+        </a>
+        <a class="site-nav-link" href="guide-writing.html">
+          <iconify-icon icon="lucide:code" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>Lua</span>
+        </a>
+        <a class="site-nav-link active" href="guide-troubleshooting.html" aria-current="page">
+          <iconify-icon icon="lucide:circle-help" width="14" height="14" aria-hidden="true"></iconify-icon>
+          <span>FAQ</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+</div>
+
+<main id="main-content" tabindex="-1">
+  <div class="guide-shell">
+    <aside class="guide-sidebar" aria-label="Guide pages">
+      <h2 class="guide-sidebar-title">Guides</h2>
+      <nav class="guide-menu">
+        <a href="guide.html">1. Start</a>
+        <a href="guide-library.html">2. Library</a>
+        <a href="guide-writing.html">3. Lua Tweaks</a>
+        <a class="active" href="guide-troubleshooting.html" aria-current="page">4. FAQ</a>
+      </nav>
+      <a class="guide-back-btn" href="index.html">Open Packer</a>
+    </aside>
+
+    <article class="guide-article">
+      <div class="guide-article-inner">
+        <h1>FAQ</h1>
+        <p class="guide-lead">Quick fixes for red slot cards, pack warnings, and decoding commands.</p>
+
+        <h2>Red slot card (OVER LIMIT)</h2>
+        <p>Teiserver caps lobby chat lines at <strong>16,384 chars</strong>.</p>
+        <ul>
+          <li><strong>tweakunits:</strong> Click <strong>Pack</strong> to split large tables across slots.</li>
+          <li><strong>tweakdefs:</strong> Split oversized scripts into smaller snippets.</li>
+        </ul>
+
+        <h2>&ldquo;Auto-pack not applied&rdquo;</h2>
+        <ul>
+          <li><strong>Syntax error:</strong> Fix unclosed quotes or <code>--[[ ... ]]</code> comments at the reported line.</li>
+          <li><strong>Duplicate key:</strong> Two <code>tweakunits</code> files modify the same unit &mdash; disable one or merge them.</li>
+          <li><strong>Over 30 slots:</strong> Disable large files in <strong>Library</strong>.</li>
+        </ul>
+
+        <h2>Inspect a command</h2>
+        <ol>
+          <li>Open <strong>Decode</strong>.</li>
+          <li>Paste the full line or Base64 string.</li>
+          <li>Click <strong>Decode</strong>.</li>
+        </ol>
+
+        <h2>Base64URL toggle</h2>
+        <p>Leave <strong>B64URL</strong> ON (BAR&rsquo;s <code>!bset</code> requires <code>-</code> and <code>_</code> without <code>=</code> padding).</p>
+
+        <div class="guide-pager">
+          <a class="guide-pager-link" href="guide-writing.html">
+            <span class="guide-pager-dir">&larr; Previous</span>
+            <span class="guide-pager-title">3. Lua Tweaks</span>
+          </a>
+          <a class="guide-pager-link" href="index.html">
+            <span class="guide-pager-dir">Tool &rarr;</span>
+            <span class="guide-pager-title">Open Packer</span>
+          </a>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <footer>
+    <div class="footer-brand">
+      <img class="footer-bar-logo" src="bar-logo.svg" alt="BAR" width="44" height="19">
+      <p class="footer-note"><code>tweakunits</code> &rarr; <code>tweakdefs</code> (0&ndash;29)</p>
+    </div>
+    <div class="footer-links">
+      <a href="index.html">Packer</a>
+      <a href="mods.html">Mods</a>
+      <a href="guide.html">Start</a>
+      <a href="guide-library.html">Library</a>
+      <a href="guide-writing.html">Lua</a>
+      <a href="guide-troubleshooting.html">FAQ</a>
+    </div>
+  </footer>
+</main>
+<script defer src="router.js"></script>
+</body>
+</html>
