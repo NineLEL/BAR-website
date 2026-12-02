@@ -1005,3 +1005,271 @@ test("mods.js guards openModDetail races, showToast fade timers, and source PATC
   assert.match(app.doc.getElementById("toast").textContent, /sync unavailable/);
   assert.equal(app.doc.getElementById("syncNowHeroBtn").disabled, false);
 });
+
+test("Top navigation is centered consistently across all pages and every page loads router.js", () => {
+  const htmlPages = [
+    "index.html",
+    "mods.html",
+    "guide.html",
+    "guide-library.html",
+    "guide-writing.html",
+    "guide-troubleshooting.html",
+  ];
+  for (const file of htmlPages) {
+    const html = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+    assert.match(html, /<script\s+defer\s+src="router\.js"><\/script>/, `${file} should load router.js`);
+    assert.match(html, /<nav class="site-nav"/, `${file} should include .site-nav`);
+  }
+
+  const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
+  assert.match(css, /scrollbar-gutter:\s*stable;/, "html should reserve stable scrollbar gutter to prevent nav shift");
+  assert.match(css, /\.topbar-inner\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto\s+minmax\(0,\s*1fr\);/s, ".topbar-inner should use a 3-column symmetric grid");
+  assert.match(css, /\.site-nav\s*\{[^}]*grid-column:\s*2;[^}]*justify-self:\s*center;/s, ".site-nav should stay centered in column 2");
+});
+
+test("router.js smoothly swaps pages without reloading, caches live DOM, preserves .limits, and loads scripts once", async () => {
+  const docListeners = new Map();
+  const winListeners = new Map();
+  const appendedScripts = [];
+  const pushedUrls = [];
+  const fetchedUrls = [];
+  let viewTransitionCalls = 0;
+
+  function makeRouterDoc(initialTitle, initialRoute) {
+    const d = {
+      _byId: new Map(),
+      title: initialTitle,
+      head: null,
+      body: null,
+      createElement(tag) {
+        const el = createElement(d, tag);
+        el._listeners = new Map();
+        el.addEventListener = (type, fn) => {
+          if (!el._listeners.has(type)) el._listeners.set(type, []);
+          el._listeners.get(type).push(fn);
+        };
+        el.removeEventListener = (type, fn) => {
+          const arr = el._listeners.get(type) || [];
+          el._listeners.set(type, arr.filter((f) => f !== fn));
+        };
+        el.replaceWith = (next) => {
+          if (!el.parentNode) return;
+          const parent = el.parentNode;
+          const idx = parent.children.indexOf(el);
+          if (idx >= 0) {
+            el.parentNode = null;
+            next.parentNode = parent;
+            parent.children.splice(idx, 1, next);
+            if (el.id && d._byId.get(el.id) === el) d._byId.delete(el.id);
+            if (next.id) d._byId.set(next.id, next);
+          }
+        };
+        el.closest = (sel) => {
+          let cur = el;
+          while (cur) {
+            if (sel === "a[href]" && cur.tagName === "A" && cur.attributes.has("href")) return cur;
+            cur = cur.parentNode;
+          }
+          return null;
+        };
+        el.hasAttribute = (name) => el.attributes.has(name);
+        return el;
+      },
+      adoptNode(node) { return node; },
+      getElementById(id) { return d._byId.get(id) || null; },
+      querySelectorAll(sel) {
+        if (sel === "script[src]") {
+          return d.body.querySelectorAll("script").filter((s) => s.attributes.has("src"));
+        }
+        if (sel === "dialog[open]") {
+          return d.body.querySelectorAll("dialog").filter((dlg) => dlg.open);
+        }
+        if (sel === ".topbar-inner .limits") {
+          const inner = d.body.querySelector(".topbar-inner");
+          return inner ? inner.querySelectorAll(".limits") : [];
+        }
+        return d.body.querySelectorAll(sel);
+      },
+      querySelector(sel) {
+        if (sel === 'meta[name="description"]') return null;
+        return d.querySelectorAll(sel)[0] || null;
+      },
+      addEventListener(type, fn) {
+        if (!docListeners.has(type)) docListeners.set(type, []);
+        docListeners.get(type).push(fn);
+      },
+      startViewTransition(cb) {
+        viewTransitionCalls++;
+        cb();
+        return { finished: Promise.resolve() };
+      },
+    };
+    d.head = d.createElement("head");
+    d.body = d.createElement("body");
+    const origAppend = d.body.appendChild.bind(d.body);
+    d.body.appendChild = (child) => {
+      const res = origAppend(child);
+      if (child && child.tagName === "SCRIPT" && child.src) {
+        appendedScripts.push(child.src);
+        if (typeof child.onload === "function") Promise.resolve().then(() => child.onload());
+      }
+      return res;
+    };
+
+    const topbar = d.createElement("header");
+    topbar.className = "topbar";
+    const inner = d.createElement("div");
+    inner.className = "topbar-inner";
+    const nav = d.createElement("nav");
+    nav.className = "site-nav";
+    ["index.html", "mods.html", "guide.html"].forEach((href) => {
+      const a = d.createElement("a");
+      a.className = href === initialRoute ? "site-nav-link active" : "site-nav-link";
+      a.setAttribute("href", href);
+      if (href === initialRoute) a.setAttribute("aria-current", "page");
+      nav.appendChild(a);
+    });
+    inner.appendChild(nav);
+    const limits = d.createElement("div");
+    limits.className = "limits";
+    inner.appendChild(limits);
+    topbar.appendChild(inner);
+    d.body.appendChild(topbar);
+
+    const main = d.createElement("main");
+    main.id = "main-content";
+    main.textContent = "Packer main";
+    d.body.appendChild(main);
+
+    ["app-pure.js", "app.js", "router.js"].forEach((src) => {
+      const s = d.createElement("script");
+      s.setAttribute("src", src);
+      d.body.appendChild(s);
+    });
+
+    return { doc: d, initialMain: main, initialLimits: limits };
+  }
+
+  const { doc, initialMain, initialLimits } = makeRouterDoc("BAR Tweak Packer", "index.html");
+
+  class FakeDOMParser {
+    parseFromString(html) {
+      const detachedDoc = { _byId: new Map() };
+      const parsedMain = createElement(detachedDoc, "main");
+      parsedMain.id = "main-content";
+      parsedMain.textContent = html.includes("Mod Browser") ? "Mods main" : "Guide main";
+      parsedMain.replaceWith = (next) => {
+        if (!parsedMain.parentNode) return;
+        const parent = parsedMain.parentNode;
+        const idx = parent.children.indexOf(parsedMain);
+        if (idx >= 0) {
+          parsedMain.parentNode = null;
+          next.parentNode = parent;
+          parent.children.splice(idx, 1, next);
+          if (parsedMain.id && doc._byId.get(parsedMain.id) === parsedMain) doc._byId.delete(parsedMain.id);
+          if (next.id) doc._byId.set(next.id, next);
+        }
+      };
+      const scripts = [];
+      if (html.includes("Mod Browser")) {
+        ["app-pure.js", "mods-pure.js", "mods.js", "router.js"].forEach((src) => {
+          const s = createElement(detachedDoc, "script");
+          s.setAttribute("src", src);
+          scripts.push(s);
+        });
+      }
+      return {
+        title: html.includes("Mod Browser") ? "Mod Browser — BAR Tweak Packer" : "Start — BAR Tweak Packer",
+        getElementById(id) { return id === "main-content" ? parsedMain : null; },
+        querySelector() { return null; },
+        querySelectorAll(sel) { return sel === "script[src]" ? scripts : []; },
+      };
+    }
+  }
+
+  const locationObj = {
+    href: "http://localhost:3000/index.html",
+    origin: "http://localhost:3000",
+    pathname: "/index.html",
+    protocol: "http:",
+  };
+  const historyObj = {
+    state: null,
+    replaceState(st, _t, url) {
+      this.state = st;
+      if (url) locationObj.href = String(url);
+    },
+    pushState(st, _t, url) {
+      this.state = st;
+      pushedUrls.push(String(url));
+      locationObj.href = String(url);
+      locationObj.pathname = new URL(String(url)).pathname;
+    },
+  };
+
+  const sandbox = {
+    document: doc,
+    window: null,
+    location: locationObj,
+    history: historyObj,
+    URL,
+    DOMParser: FakeDOMParser,
+    fetch: async (url) => {
+      fetchedUrls.push(String(url));
+      const isMods = String(url).includes("mods.html");
+      return {
+        ok: true,
+        status: 200,
+        text: async () => (isMods ? "<title>Mod Browser</title>" : "<title>Start</title>"),
+      };
+    },
+    scrollY: 0,
+    scrollTo: () => {},
+    matchMedia: () => ({ matches: false }),
+    setTimeout: (fn) => { return setTimeout(fn, 0); },
+    clearTimeout: (id) => { clearTimeout(id); },
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    globalThis: null,
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+
+  const routerSource = fs.readFileSync(path.join(__dirname, "..", "router.js"), "utf8");
+  vm.createContext(sandbox);
+  vm.runInContext(routerSource, sandbox, { filename: "router.js" });
+
+  // 1. Navigate to mods.html -> fetches once, uses View Transition, removes .limits, loads only mods-pure.js & mods.js (skips already-loaded app-pure.js)
+  await sandbox.BARRouter.navigate("mods.html", { push: true });
+  assert.equal(sandbox.BARRouter.getCurrentRoute(), "mods.html");
+  assert.equal(doc.title, "Mod Browser — BAR Tweak Packer");
+  assert.equal(doc.getElementById("main-content").textContent, "Mods main");
+  assert.equal(doc.querySelector(".topbar-inner .limits"), null, ".limits should be detached on non-Packer pages");
+  assert.equal(fetchedUrls.length, 1);
+  assert.deepEqual(appendedScripts, ["/mods-pure.js", "/mods.js"]);
+  assert.equal(viewTransitionCalls, 1);
+
+  const navLinks = doc.querySelectorAll(".site-nav-link");
+  assert.equal(navLinks[0].classList.contains("active"), false);
+  assert.equal(navLinks[0].getAttribute("aria-current"), null);
+  assert.equal(navLinks[1].classList.contains("active"), true);
+  assert.equal(navLinks[1].getAttribute("aria-current"), "page");
+
+  // 2. Navigate back to index.html -> served from cache (no fetch), restores exact live <main> and .limits nodes
+  await sandbox.BARRouter.navigate("index.html", { push: true });
+  assert.equal(sandbox.BARRouter.getCurrentRoute(), "index.html");
+  assert.equal(doc.getElementById("main-content"), initialMain, "returning to Packer should restore cached live <main>");
+  assert.equal(doc.querySelector(".topbar-inner .limits"), initialLimits, "returning to Packer should restore cached .limits");
+  assert.equal(fetchedUrls.length, 1, "cached navigation must not re-fetch HTML");
+  assert.equal(appendedScripts.length, 2, "cached navigation must not re-load scripts");
+  assert.equal(pushedUrls.length, 2);
+
+  // 3. normalizeRouteKey rejects external origins and non-page assets
+  assert.equal(sandbox.BARRouter.normalizeRouteKey("https://github.com/beyond-all-reason"), null);
+  assert.equal(sandbox.BARRouter.normalizeRouteKey("api/mods"), null);
+  assert.equal(sandbox.BARRouter.normalizeRouteKey("/mods"), "mods.html");
+  assert.equal(sandbox.BARRouter.normalizeRouteKey("/"), "index.html");
+});
+

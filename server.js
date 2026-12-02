@@ -31,7 +31,8 @@ const SITE_FILES = [
   "modoptions-catalog.js",
   "app.js",
   "mods-pure.js",
-  "mods.js"
+  "mods.js",
+  "router.js"
 ];
 
 function scanLuaFiles(dir, prefix, options) {

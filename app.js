@@ -279,6 +279,10 @@ if ($("libEnabledOnly")) $("libEnabledOnly").onchange = function () { if (librar
 var libVersion = null;
 function watchLibrary() {
   if (!LibraryApi.isServerMode()) return;
+  if (!document.getElementById("panel-defs")) {
+    setTimeout(watchLibrary, 2000);
+    return;
+  }
   LibraryApi.fetchVersion().then(function (data) {
     if (libVersion !== null && data.version !== libVersion) libFetch();
     libVersion = data.version;
@@ -1157,12 +1161,12 @@ $("unitsPack").onclick = function () { autoPack(units); };
 if (document && document.addEventListener) {
   document.addEventListener("keydown", function (e) {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      if (!document.getElementById("panel-defs")) return;
       var activeTab = document.querySelector(".tab.active");
       if (!activeTab) return;
       var tabType = activeTab.dataset.tab;
-      if (tabType === "defs") autoPack(defs);
-      else if (tabType === "units") autoPack(units);
-      e.preventDefault();
+      if (tabType === "defs") { autoPack(defs); e.preventDefault(); }
+      else if (tabType === "units") { autoPack(units); e.preventDefault(); }
     }
   });
 }
