@@ -341,6 +341,10 @@ describe("mods-sync & HTTP API integration", () => {
   });
 
   it("serves /mods page and lists seeded mods with search & category filters", async () => {
+    const trailingSlash = await httpReq(port, "GET", "/mods/?tab=browse");
+    assert.equal(trailingSlash.status, 302);
+    assert.equal(trailingSlash.headers.location, "/mods?tab=browse");
+
     const page = await httpReq(port, "GET", "/mods");
     assert.equal(page.status, 200);
     assert.match(page.headers["content-type"] || "", /text\/html/);

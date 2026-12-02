@@ -81,6 +81,7 @@
   }
 
   var loadedScripts = new Set();
+  var pendingScripts = new Map();
   document.querySelectorAll("script[src]").forEach(function (scriptEl) {
     var name = scriptFilename(scriptEl.getAttribute("src") || scriptEl.src);
     if (name) loadedScripts.add(name);
@@ -219,19 +220,24 @@
 
   function loadScriptOnce(filename) {
     if (loadedScripts.has(filename)) return Promise.resolve();
-    return new Promise(function (resolve, reject) {
+    if (pendingScripts.has(filename)) return pendingScripts.get(filename);
+    var promise = new Promise(function (resolve, reject) {
       var el = document.createElement("script");
       el.src = baseDir + filename;
       el.async = false;
       el.onload = function () {
         loadedScripts.add(filename);
+        pendingScripts.delete(filename);
         resolve();
       };
       el.onerror = function () {
+        pendingScripts.delete(filename);
         reject(new Error("Failed to load script: " + filename));
       };
       document.body.appendChild(el);
     });
+    pendingScripts.set(filename, promise);
+    return promise;
   }
 
   function loadEntryScripts(entry) {
@@ -315,21 +321,25 @@
     }
   }
 
-  function commitSwap(entry, targetUrl, options) {
+  function commitSwap(entry, targetUrl, options, seq) {
     var oldMain = document.getElementById("main-content");
-    if (!oldMain || !entry || !entry.main) return;
+    if (!oldMain || !entry || !entry.main) return Promise.resolve(false);
 
     if (entry.route === "index.html" || entry.route === "mods.html") {
       ensureToastElement();
     }
 
     var performSwap = function () {
-      closeOpenDialogs(oldMain);
+      if (seq !== undefined && seq !== navSeq) return false;
+      var currentMain = document.getElementById("main-content");
+      if (!currentMain) return false;
 
-      if (typeof oldMain.replaceWith === "function") {
-        oldMain.replaceWith(entry.main);
-      } else if (oldMain.parentNode) {
-        oldMain.parentNode.replaceChild(entry.main, oldMain);
+      closeOpenDialogs(currentMain);
+
+      if (typeof currentMain.replaceWith === "function") {
+        currentMain.replaceWith(entry.main);
+      } else if (currentMain.parentNode) {
+        currentMain.parentNode.replaceChild(entry.main, currentMain);
       }
 
       var topbarInner = document.querySelector(".topbar-inner");
@@ -353,19 +363,41 @@
       }
 
       applyScroll(targetUrl, options);
+      return true;
     };
 
     if (typeof document.startViewTransition === "function" && !prefersReducedMotion()) {
-      try {
-        document.startViewTransition(performSwap);
-      } catch (err) {
-        performSwap();
-        triggerFallbackAnimation(entry.main);
-      }
-    } else {
-      performSwap();
-      triggerFallbackAnimation(entry.main);
+      return new Promise(function (resolve) {
+        var settled = false;
+        var finish = function (swapped) {
+          if (settled) return;
+          settled = true;
+          resolve(swapped);
+        };
+        try {
+          var transition = document.startViewTransition(function () {
+            finish(performSwap());
+          });
+          if (transition && transition.updateCallbackDone && typeof transition.updateCallbackDone.catch === "function") {
+            transition.updateCallbackDone.catch(function () {
+              if (!settled) {
+                var swapped = performSwap();
+                if (swapped) triggerFallbackAnimation(entry.main);
+                finish(swapped);
+              }
+            });
+          }
+        } catch (err) {
+          var swapped = performSwap();
+          if (swapped) triggerFallbackAnimation(entry.main);
+          finish(swapped);
+        }
+      });
     }
+
+    var swapped = performSwap();
+    if (swapped) triggerFallbackAnimation(entry.main);
+    return Promise.resolve(swapped);
   }
 
   function navigateTo(urlInput, options) {
@@ -381,7 +413,7 @@
     if (!targetRoute) return Promise.resolve(false);
 
     if (targetRoute === currentRoute && !options.force) {
-      if (targetUrl.hash) {
+      if (targetUrl.hash || options.restoreScroll) {
         applyScroll(targetUrl, options);
       } else if (options.push && typeof window.scrollTo === "function") {
         try {
@@ -398,8 +430,10 @@
 
     var cached = pageCache.get(targetRoute);
     if (cached) {
-      commitSwap(cached, targetUrl, options);
-      return loadEntryScripts(cached).then(function () { return true; });
+      return commitSwap(cached, targetUrl, options, seq).then(function (swapped) {
+        if (!swapped || seq !== navSeq) return false;
+        return loadEntryScripts(cached).then(function () { return true; });
+      });
     }
 
     startProgress();
@@ -408,9 +442,11 @@
         if (seq !== navSeq) return false;
         var entry = parsePageEntry(targetRoute, html);
         pageCache.set(targetRoute, entry);
-        commitSwap(entry, targetUrl, options);
         finishProgress();
-        return loadEntryScripts(entry).then(function () { return true; });
+        return commitSwap(entry, targetUrl, options, seq).then(function (swapped) {
+          if (!swapped || seq !== navSeq) return false;
+          return loadEntryScripts(entry).then(function () { return true; });
+        });
       })
       .catch(function () {
         finishProgress();

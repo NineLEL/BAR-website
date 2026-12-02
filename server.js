@@ -202,7 +202,14 @@ function serveStatic(root, res, urlPath) {
     res.writeHead(400); res.end("bad request"); return;
   }
   if (!rel) rel = "index.html";
-  if (rel === "mods" || rel === "mods/") rel = "mods.html";
+  if (rel === "mods/") {
+    const qIdx = String(urlPath || "").indexOf("?");
+    const suffix = qIdx >= 0 ? String(urlPath).slice(qIdx) : "";
+    res.writeHead(302, { "Location": "/mods" + suffix });
+    res.end();
+    return;
+  }
+  if (rel === "mods") rel = "mods.html";
   if (!STATIC_FILES.has(rel)) { res.writeHead(404); res.end("not found"); return; }
   const rootPath = path.resolve(root);
   const file = path.join(rootPath, ...rel.split("/"));

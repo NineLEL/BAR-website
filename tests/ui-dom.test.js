@@ -1100,8 +1100,14 @@ test("router.js smoothly swaps pages without reloading, caches live DOM, preserv
       },
       startViewTransition(cb) {
         viewTransitionCalls++;
-        cb();
-        return { finished: Promise.resolve() };
+        // Real browsers invoke the update callback asynchronously after snapshotting the old view.
+        const updateCallbackDone = new Promise((resolve) => {
+          setTimeout(() => {
+            cb();
+            resolve();
+          }, 0);
+        });
+        return { updateCallbackDone, finished: updateCallbackDone };
       },
     };
     d.head = d.createElement("head");
@@ -1110,6 +1116,7 @@ test("router.js smoothly swaps pages without reloading, caches live DOM, preserv
     d.body.appendChild = (child) => {
       const res = origAppend(child);
       if (child && child.tagName === "SCRIPT" && child.src) {
+        assert.equal(d.getElementById("main-content").textContent, "Mods main", "target #main-content must be swapped in before page scripts execute");
         appendedScripts.push(child.src);
         if (typeof child.onload === "function") Promise.resolve().then(() => child.onload());
       }
